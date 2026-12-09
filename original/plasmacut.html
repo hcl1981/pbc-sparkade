@@ -1,0 +1,2738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PLASMACUT</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030712;
+      color: #fff;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', monospace;
+    }
+
+    #app {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px 10px;
+      gap: 8px;
+      background: radial-gradient(circle at 50% 45%, #071429 0%, #030712 65%, #010308 100%);
+    }
+
+    /* Skewed Futuristic HUD (Matching ZYKLO & VOLTMAZE) */
+    #hud {
+      width: 100%;
+      max-width: 680px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hud-group.right {
+      justify-content: flex-end;
+    }
+
+    .hud-box {
+      background: rgba(4, 8, 20, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      padding: 6px 12px;
+      backdrop-filter: blur(5px);
+      transform: skewX(-10deg);
+    }
+
+    .hud-box > * {
+      transform: skewX(10deg);
+    }
+
+    .hud-label {
+      font-size: 9px;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      opacity: 0.72;
+    }
+
+    .hud-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: 0.5px;
+    }
+
+    .progress-box {
+      min-width: 132px;
+      text-align: center;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-top: 4px;
+      position: relative;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #22b8ff;
+      box-shadow: 0 0 10px rgba(34, 184, 255, 0.8);
+      transition: width 0.2s ease;
+    }
+
+    .progress-target-mark {
+      position: absolute;
+      left: 75%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffe066;
+    }
+
+    #muteBtn {
+      cursor: pointer;
+      background: rgba(4, 8, 20, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      padding: 9px 11px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      transform: skewX(-10deg);
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    #muteBtn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.7);
+    }
+
+    #muteBtn span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    /* Arena Container */
+    #arenaWrap {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    canvas {
+      display: block;
+      background: #030712;
+      box-shadow: 0 0 42px rgba(0, 180, 255, 0.22);
+      transition: box-shadow 0.3s ease;
+    }
+
+    /* Sleek High-Voltage Touch Controls */
+    #touchControls {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      padding: 2px 6px 4px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: 54px 54px 54px;
+      grid-template-rows: 46px 46px 46px;
+      gap: 5px;
+    }
+
+    .pad-btn {
+      background: rgba(6, 12, 26, 0.85);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      color: #e2e8f0;
+      font-size: 18px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transform: skewX(-6deg);
+      transition: background 0.08s, border-color 0.08s, box-shadow 0.08s;
+    }
+
+    .pad-btn span {
+      transform: skewX(6deg);
+    }
+
+    .pad-btn.pressed {
+      background: rgba(56, 189, 248, 0.35);
+      border-color: #ffffff;
+      color: #fff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.7);
+    }
+
+    .pad-empty {
+      pointer-events: none;
+    }
+
+    .action-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      flex: 1;
+    }
+
+    #slowBtn {
+      width: 118px;
+      height: 64px;
+      background: rgba(6, 12, 26, 0.88);
+      border: 2px solid rgba(255, 209, 102, 0.45);
+      color: #ffd166;
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transform: skewX(-10deg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.25;
+      transition: all 0.12s;
+    }
+
+    #slowBtn > span {
+      transform: skewX(10deg);
+    }
+
+    #slowBtn.active {
+      background: rgba(255, 209, 102, 0.28);
+      border-color: #ffe066;
+      color: #fff;
+      box-shadow: 0 0 22px rgba(255, 209, 102, 0.65);
+    }
+
+    .touch-tip {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.6);
+      text-align: right;
+      letter-spacing: 0.7px;
+      line-height: 1.45;
+    }
+
+    @media (min-width: 820px) and (pointer: fine) {
+      #touchControls {
+        display: none;
+      }
+    }
+
+    /* Status / Milestone Banner */
+    #statusBanner {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) skewX(-10deg) scale(0.9);
+      background: rgba(4, 8, 20, 0.9);
+      border: 2px solid #fff;
+      padding: 8px 24px;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 25;
+      white-space: nowrap;
+    }
+
+    #statusBanner.show {
+      opacity: 1;
+      transform: translateX(-50%) skewX(-10deg) scale(1);
+    }
+
+    /* Overlays (Unified ZYKLO / VOLTMAZE Look) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 30;
+      background: radial-gradient(circle at center, rgba(4, 8, 20, 0.42), rgba(2, 4, 12, 0.88));
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-wrap {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: clamp(40px, 9vw, 76px);
+      font-weight: 900;
+      letter-spacing: 10px;
+      text-transform: uppercase;
+      text-shadow: 0 0 34px rgba(34, 184, 255, 0.65);
+      line-height: 1.05;
+      padding-left: 10px;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      font-size: 12px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      opacity: 0.82;
+    }
+
+    .diff-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .diff-btn {
+      cursor: pointer;
+      background: rgba(5, 8, 18, 0.76);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+      transition: all 0.15s;
+      min-width: 112px;
+      text-align: center;
+    }
+
+    .diff-btn span {
+      display: block;
+      transform: skewX(10deg);
+    }
+
+    .diff-btn .diff-best {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      opacity: 0.74;
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    .diff-btn[data-diff="normal"].active {
+      background: #22b8ff;
+      color: #03101d;
+      border-color: #9ce6ff;
+      box-shadow: 0 0 24px rgba(34, 184, 255, 0.65);
+    }
+
+    .diff-btn[data-diff="fast"].active {
+      background: #ff2a46;
+      color: #fff;
+      border-color: #ff99a8;
+      box-shadow: 0 0 24px rgba(255, 42, 70, 0.65);
+    }
+
+    .diff-btn[data-diff="extreme"].active {
+      background: #b63dff;
+      color: #fff;
+      border-color: #eab8ff;
+      box-shadow: 0 0 24px rgba(182, 61, 255, 0.68);
+    }
+
+    .primary-btn {
+      cursor: pointer;
+      background: #fff;
+      color: #050814;
+      border: none;
+      padding: 14px 38px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+      box-shadow: 0 0 28px rgba(255, 255, 255, 0.4);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+
+    .primary-btn:hover {
+      transform: skewX(-10deg) scale(1.05);
+      box-shadow: 0 0 36px rgba(255, 255, 255, 0.68);
+    }
+
+    .primary-btn span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    .secondary-btn {
+      cursor: pointer;
+      margin-top: 12px;
+      background: rgba(5, 8, 18, 0.68);
+      color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      padding: 9px 22px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+    }
+
+    .secondary-btn span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    .controls-hint {
+      margin-top: 22px;
+      font-size: 12px;
+      letter-spacing: 0.8px;
+      opacity: 0.8;
+      text-align: center;
+      line-height: 1.75;
+      max-width: 420px;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      border-radius: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .stats-card {
+      background: rgba(5, 8, 18, 0.84);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      padding: 18px 34px;
+      margin-bottom: 22px;
+      text-align: center;
+      transform: skewX(-8deg);
+      min-width: 265px;
+    }
+
+    .stats-card > * {
+      transform: skewX(8deg);
+    }
+
+    .go-main {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 42px;
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+
+    .go-sub {
+      font-size: 13px;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      opacity: 0.85;
+      margin-top: 4px;
+    }
+
+    .go-record {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #ffe066;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="hud">
+      <div class="hud-group">
+        <div class="hud-box">
+          <div class="hud-label" id="hudMode">NORMAL · L1</div>
+          <div class="hud-val" id="hudScore">0</div>
+        </div>
+      </div>
+
+      <div class="hud-box progress-box">
+        <div class="hud-label">CLAIMED (75%)</div>
+        <div class="hud-val" id="hudPercent">0.0%</div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressFill"></div>
+          <div class="progress-target-mark"></div>
+        </div>
+      </div>
+
+      <div class="hud-group right">
+        <div class="hud-box" style="text-align: right; min-width: 66px;">
+          <div class="hud-label">LIVES</div>
+          <div class="hud-val" id="hudLives" style="color: #ffe066;">⚡⚡⚡</div>
+        </div>
+        <button id="muteBtn" title="Toggle Sound (M)"><span id="muteLabel">SFX ON</span></button>
+      </div>
+    </div>
+
+    <div id="arenaWrap">
+      <canvas id="game"></canvas>
+    </div>
+
+    <!-- Mobile D-Pad + 2x Gold Cut Toggle -->
+    <div id="touchControls">
+      <div class="dpad">
+        <div class="pad-empty"></div>
+        <button class="pad-btn" data-dir="up"><span>▲</span></button>
+        <div class="pad-empty"></div>
+        <button class="pad-btn" data-dir="left"><span>◀</span></button>
+        <div class="pad-empty"></div>
+        <button class="pad-btn" data-dir="right"><span>▶</span></button>
+        <div class="pad-empty"></div>
+        <button class="pad-btn" data-dir="down"><span>▼</span></button>
+        <div class="pad-empty"></div>
+      </div>
+      <div class="action-col">
+        <button id="slowBtn">
+          <span>2× GOLD</span>
+          <span style="font-size: 10px; opacity: 0.8;" id="slowState">OFF</span>
+        </button>
+        <div class="touch-tip">D-Pad or Swipe on board<br />2× Slow Cut = Double Score</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="statusBanner">LEVEL 1</div>
+
+  <!-- Title Overlay -->
+  <div id="titleOverlay" class="overlay">
+    <div class="title-wrap">
+      <h1 id="mainTitle">PLASMACUT</h1>
+      <div class="subtitle">HIGH-VOLTAGE GRID SLICER · CLAIM 75%</div>
+    </div>
+
+    <div class="diff-row" id="diffRow">
+      <button class="diff-btn active" data-diff="normal">
+        <span>NORMAL</span>
+        <span class="diff-best" id="best-normal">BEST 0</span>
+      </button>
+      <button class="diff-btn" data-diff="fast">
+        <span>FAST</span>
+        <span class="diff-best" id="best-fast">BEST 0</span>
+      </button>
+      <button class="diff-btn" data-diff="extreme">
+        <span>EXTREME</span>
+        <span class="diff-best" id="best-extreme">BEST 0</span>
+      </button>
+    </div>
+
+    <button class="primary-btn" id="startBtn"><span>START</span></button>
+
+    <div class="controls-hint">
+      Move &amp; Cut: <span class="kbd">↑</span> <span class="kbd">↓</span> <span class="kbd">←</span> <span class="kbd">→</span> or <span class="kbd">WASD</span> · 2× Gold Cut: <span class="kbd">SHIFT</span><br />
+      Touch: D-Pad or Swipe · <span class="kbd">SPACE</span> Start · <span class="kbd">M</span> Sound<br />
+      Don't stall mid-cut or the fuse will ignite your lightning trail!
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="title-wrap" style="margin-bottom: 16px;">
+      <h1 style="font-size: clamp(32px, 7vw, 56px); letter-spacing: 6px; padding-left: 6px;">OVERLOAD</h1>
+    </div>
+
+    <div class="stats-card">
+      <div class="hud-label">FINAL SCORE</div>
+      <div class="go-main" id="goScore">0</div>
+      <div class="go-sub" id="goSub">LEVEL 1 · NORMAL</div>
+      <div class="go-record" id="goRecord"></div>
+    </div>
+
+    <button class="primary-btn" id="retryBtn"><span>RETRY (SPACE)</span></button>
+    <button class="secondary-btn" id="menuBtn"><span>DIFFICULTY (ESC)</span></button>
+  </div>
+
+  <script src="../sparkade-scores.js"></script>
+<script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // Grid & High-Voltage Difficulty Themes (Matching ZYKLO & VOLTMAZE)
+      // NORMAL = Blue | FAST = Red | EXTREME = Purple
+      // ============================================================
+      const GRID_W = 88;
+      const GRID_H = 88;
+      const TARGET_PERCENT = 75;
+      const TAU = Math.PI * 2;
+
+      const CELL_UNCLAIMED = 0;
+      const CELL_CLAIMED = 1;
+      const CELL_BORDER = 2;
+      const CELL_TRAIL = 3;
+
+      const DIFFICULTIES = {
+        normal: {
+          label: 'NORMAL',
+          titleGlow: 'rgba(34, 184, 255, 0.65)',
+          canvasGlow: 'rgba(34, 184, 255, 0.28)',
+          coreSpeed: 15.5,
+          sparkSpeed: 16.5,
+          baseSparks: 2,
+          dualCoreLevel: 3,
+          bpm: 132,
+          bolt: { depth: 2, jitter: 2.3, chaos: 0.28, flickerHz: 15 },
+          pal: {
+            bgOuter: '#030a18',
+            bgInner: '#092347',
+            grid: '#24b4ff',
+            bolt: '#1ec8ff',
+            boltGlow: '#0077ff',
+            boltCore: '#eefbff',
+            orb: '#ffd166',
+            spark: '#ff3b5c',
+            fastFill: [9, 44, 82],
+            slowFill: [94, 62, 12],
+            progress: '#22b8ff'
+          }
+        },
+        fast: {
+          label: 'FAST',
+          titleGlow: 'rgba(255, 42, 70, 0.7)',
+          canvasGlow: 'rgba(255, 42, 70, 0.3)',
+          coreSpeed: 21.0,
+          sparkSpeed: 22.0,
+          baseSparks: 3,
+          dualCoreLevel: 2,
+          bpm: 146,
+          bolt: { depth: 3, jitter: 3.4, chaos: 0.62, flickerHz: 24 },
+          pal: {
+            bgOuter: '#140307',
+            bgInner: '#360812',
+            grid: '#ff425b',
+            bolt: '#ff2442',
+            boltGlow: '#d90024',
+            boltCore: '#fff0f2',
+            orb: '#38f2ff',
+            spark: '#ffe066',
+            fastFill: [74, 14, 30],
+            slowFill: [104, 68, 12],
+            progress: '#ff2a46'
+          }
+        },
+        extreme: {
+          label: 'EXTREME',
+          titleGlow: 'rgba(182, 61, 255, 0.72)',
+          canvasGlow: 'rgba(182, 61, 255, 0.34)',
+          coreSpeed: 26.5,
+          sparkSpeed: 27.5,
+          baseSparks: 3,
+          dualCoreLevel: 1,
+          bpm: 158,
+          bolt: { depth: 3, jitter: 4.5, chaos: 0.92, flickerHz: 34 },
+          pal: {
+            bgOuter: '#0b0317',
+            bgInner: '#240947',
+            grid: '#c06bff',
+            bolt: '#b83dff',
+            boltGlow: '#7b00ff',
+            boltCore: '#faf0ff',
+            orb: '#00f5d4',
+            spark: '#ff4d6d',
+            fastFill: [52, 16, 90],
+            slowFill: [106, 72, 14],
+            progress: '#b63dff'
+          }
+        }
+      };
+
+      // ============================================================
+      // Procedural Web Audio (Synth Beat + Electric Bzzzt SFX)
+      // ============================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = (() => { try { return localStorage.getItem('voltarcade_muted_v1') === '1'; } catch (_) { return false; } })();
+          this.lastCutTick = 0;
+          this.bassNotes = [55, 55, 65.41, 73.42, 55, 55, 82.41, 73.42];
+        }
+
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+        try { localStorage.setItem('voltarcade_muted_v1', this.muted ? '1' : '0'); } catch (_) {}
+          return this.muted;
+        }
+
+        playStart() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [261.63, 329.63, 392, 523.25].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(f, now + i * 0.045);
+            g.gain.setValueAtTime(0.001, now + i * 0.045);
+            g.gain.linearRampToValueAtTime(0.08, now + i * 0.045 + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.14);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(now + i * 0.045);
+            osc.stop(now + i * 0.045 + 0.16);
+          });
+        }
+
+        playCutCrackle(isSlow) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          if (now - this.lastCutTick < 0.06) return;
+          this.lastCutTick = now;
+
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(isSlow ? 200 : 290, now);
+          osc.frequency.exponentialRampToValueAtTime(isSlow ? 145 : 210, now + 0.04);
+          g.gain.setValueAtTime(0.024, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.05);
+        }
+
+        playCaptureZap(pctGain, isSlow, diffKey) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const mult = diffKey === 'extreme' ? 1.25 : (diffKey === 'fast' ? 1.12 : 1.0);
+
+          // 1. Crisp electric "BZZZT" arc seal
+          const dur = 0.12;
+          const osc = ctx.createOscillator();
+          const mod = ctx.createOscillator();
+          const modG = ctx.createGain();
+          const bp = ctx.createBiquadFilter();
+          const g = ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(185 * mult, now);
+          osc.frequency.exponentialRampToValueAtTime(100 * mult, now + dur);
+          mod.type = 'square';
+          mod.frequency.setValueAtTime(80 * mult, now);
+          modG.gain.setValueAtTime(135 * mult, now);
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(1800 * mult, now);
+          bp.Q.setValueAtTime(2.4, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.11, now + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          mod.connect(modG).connect(osc.frequency);
+          osc.connect(bp).connect(g).connect(ctx.destination);
+          osc.start(now);
+          mod.start(now);
+          osc.stop(now + dur + 0.01);
+          mod.stop(now + dur + 0.01);
+
+          // 2. Static snap + celebratory electric chord
+          const bufLen = Math.floor(ctx.sampleRate * 0.1);
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            const t = i / bufLen;
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 1.5);
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const nf = ctx.createBiquadFilter();
+          nf.type = 'bandpass';
+          nf.frequency.setValueAtTime(3100 * mult, now);
+          const ng = ctx.createGain();
+          ng.gain.setValueAtTime(0.11, now);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          src.connect(nf).connect(ng).connect(ctx.destination);
+          src.start(now);
+
+          const base = isSlow ? 392 : 329.63;
+          const notes = pctGain >= 15
+            ? [base, base * 1.25, base * 1.5, base * 2]
+            : [base, base * 1.25, base * 1.5];
+          notes.forEach((freq, i) => {
+            const o = ctx.createOscillator();
+            const og = ctx.createGain();
+            o.type = isSlow ? 'triangle' : 'sawtooth';
+            o.frequency.setValueAtTime(freq, now + 0.03 + i * 0.04);
+            og.gain.setValueAtTime(0.001, now + 0.03 + i * 0.04);
+            og.gain.linearRampToValueAtTime(0.085, now + 0.042 + i * 0.04);
+            og.gain.exponentialRampToValueAtTime(0.001, now + 0.24 + i * 0.04);
+            o.connect(og).connect(ctx.destination);
+            o.start(now + 0.03 + i * 0.04);
+            o.stop(now + 0.26 + i * 0.04);
+          });
+        }
+
+        playSparkSpawn() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const dur = 0.14;
+
+          // Bright rising electric flash snap
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.045);
+          osc.frequency.exponentialRampToValueAtTime(320, now + dur);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.085, now + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.01);
+
+          const bufLen = Math.floor(ctx.sampleRate * 0.09);
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 1.4);
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(3400, now);
+          const ng = ctx.createGain();
+          ng.gain.setValueAtTime(0.095, now);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          src.connect(bp).connect(ng).connect(ctx.destination);
+          src.start(now);
+        }
+
+        playZapHit() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.4);
+          g.gain.setValueAtTime(0.16, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.44);
+
+          const bufLen = Math.floor(ctx.sampleRate * 0.26);
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            const snap = (i % 120 < 25) ? 1.5 : 0.7;
+            data[i] = (Math.random() * 2 - 1) * snap * Math.exp(-i / (bufLen * 0.35));
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(1900, now);
+          const ng = ctx.createGain();
+          ng.gain.setValueAtTime(0.17, now);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          src.connect(bp).connect(ng).connect(ctx.destination);
+          src.start(now);
+        }
+
+        playLevelClear() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [261.63, 329.63, 392, 523.25, 659.25].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + i * 0.07);
+            g.gain.setValueAtTime(0.12, now + i * 0.07);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.3);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(now + i * 0.07);
+            osc.stop(now + i * 0.07 + 0.32);
+          });
+        }
+
+        playBeatStep(stepIndex) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          if (stepIndex % 4 === 0) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(125, now);
+            osc.frequency.exponentialRampToValueAtTime(38, now + 0.11);
+            g.gain.setValueAtTime(0.14, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.14);
+          }
+
+          if (stepIndex % 2 === 0) {
+            const note = this.bassNotes[Math.floor(stepIndex / 4) % this.bassNotes.length];
+            const osc = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(stepIndex % 4 === 2 ? note * 2 : note, now);
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(620, now);
+            filter.frequency.exponentialRampToValueAtTime(190, now + 0.1);
+            g.gain.setValueAtTime(0.055, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            osc.connect(filter).connect(g).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          }
+        }
+      }
+
+      const sfx = new SoundEngine();
+
+      // ============================================================
+      // Storage
+      // ============================================================
+      const STORAGE_KEY = 'voltcut_bests_v2';
+      let bestScores = { normal: 0, fast: 0, extreme: 0 };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        bestScores = { ...bestScores, ...saved };
+      } catch (_) {}
+
+      function saveBests() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bestScores)); } catch (_) {}
+      }
+
+      // ============================================================
+      // DOM References
+      // ============================================================
+      const appEl = document.getElementById('app');
+      const arenaWrap = document.getElementById('arenaWrap');
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+
+      const mainTitle = document.getElementById('mainTitle');
+      const hudMode = document.getElementById('hudMode');
+      const hudScore = document.getElementById('hudScore');
+      const hudPercent = document.getElementById('hudPercent');
+      const hudLives = document.getElementById('hudLives');
+      const progressFill = document.getElementById('progressFill');
+      const muteBtn = document.getElementById('muteBtn');
+      const muteLabel = document.getElementById('muteLabel');
+    try { if (localStorage.getItem('voltarcade_muted_v1') === '1' && muteLabel) muteLabel.textContent = 'SFX OFF'; } catch (_) {}
+      const statusBanner = document.getElementById('statusBanner');
+
+      const titleOverlay = document.getElementById('titleOverlay');
+      const startBtn = document.getElementById('startBtn');
+      const diffButtons = Array.from(document.querySelectorAll('.diff-btn'));
+
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const goScore = document.getElementById('goScore');
+      const goSub = document.getElementById('goSub');
+      const goRecord = document.getElementById('goRecord');
+      const retryBtn = document.getElementById('retryBtn');
+      const menuBtn = document.getElementById('menuBtn');
+
+      const slowBtn = document.getElementById('slowBtn');
+      const slowState = document.getElementById('slowState');
+      const padButtons = Array.from(document.querySelectorAll('.pad-btn'));
+
+      // ============================================================
+      // Grid Buffers & Cached Border Lightning Segments
+      // ============================================================
+      const totalInterior = (GRID_W - 2) * (GRID_H - 2);
+      const grid = new Uint8Array(GRID_W * GRID_H);
+      const fillStyleGrid = new Uint8Array(GRID_W * GRID_H);
+      const visited = new Uint8Array(GRID_W * GRID_H);
+      const bfsQueue = new Int32Array(GRID_W * GRID_H);
+
+      let borderSegments = []; // Cached horizontal & vertical lightning rail segments!
+
+      const territoryMaskFast = document.createElement('canvas');
+      territoryMaskFast.width = GRID_W;
+      territoryMaskFast.height = GRID_H;
+      const territoryMaskFastCtx = territoryMaskFast.getContext('2d');
+      const territoryImgFast = territoryMaskFastCtx.createImageData(GRID_W, GRID_H);
+
+      const territoryMaskSlow = document.createElement('canvas');
+      territoryMaskSlow.width = GRID_W;
+      territoryMaskSlow.height = GRID_H;
+      const territoryMaskSlowCtx = territoryMaskSlow.getContext('2d');
+      const territoryImgSlow = territoryMaskSlowCtx.createImageData(GRID_W, GRID_H);
+
+      // Full-resolution offscreen canvas for crisp, zero-pixelation plasma glass territory
+      const territoryHiRes = document.createElement('canvas');
+      const territoryHiResCtx = territoryHiRes.getContext('2d');
+      const territoryScratch = document.createElement('canvas');
+      const territoryScratchCtx = territoryScratch.getContext('2d');
+
+      let canvasSize = 480;
+      let cellPx = canvasSize / GRID_W;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let state = 'title';
+      let difficultyKey = 'normal';
+      let cfg = DIFFICULTIES[difficultyKey];
+
+      let level = 1;
+      let score = 0;
+      let nextExtraLife = 50000;
+      let lives = 3;
+      let claimedPercent = 0;
+      let levelTime = 0;
+      let ambientTime = 0;
+      let gameOverTime = 0;
+      let invulnTime = 0;
+      let levelClearTimer = 0;
+      let beatAccum = 0;
+      let beatStep = 0;
+      let pulse = 0;
+      let orbZap = 0;
+      let shakeTime = 0;
+      let flashAlpha = 0;
+      let radarOffset = 0;
+      let bannerTimer = null;
+
+      const player = {
+        x: Math.floor(GRID_W / 2),
+        y: GRID_H - 1,
+        drawStartX: Math.floor(GRID_W / 2),
+        drawStartY: GRID_H - 1,
+        drawing: false,
+        drawSlow: false,
+        moveAccum: 0,
+        trail: [],
+        orbHistory: [], // smooth glowing comet tail
+        idleTime: 0
+      };
+
+      const fuse = { active: false, index: 0, accum: 0 };
+
+      let cores = [];
+      let sparks = [];
+      let particles = [];
+      let impactBolts = [];
+      let vortexSparks = [];
+      let popups = [];
+      let captureFlashes = [];
+
+      const keys = { up: false, down: false, left: false, right: false, shift: false };
+      let touchDir = null;
+      let swipeDir = null;
+      let slowToggle = false;
+      let lastDirPriority = [];
+
+      function idx(x, y) { return y * GRID_W + x; }
+      function inBounds(x, y) { return x >= 0 && x < GRID_W && y >= 0 && y < GRID_H; }
+
+      function hashSigned(n) {
+        const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+        return (x - Math.floor(x)) * 2 - 1;
+      }
+
+      function hexToRgb(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function rgbStr(rgb, a = 1) {
+        return a === 1
+          ? `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`
+          : `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+      }
+
+      function getPalRgb() {
+        const p = cfg.pal;
+        return {
+          bgOuter: hexToRgb(p.bgOuter),
+          bgInner: hexToRgb(p.bgInner),
+          grid: hexToRgb(p.grid),
+          bolt: hexToRgb(p.bolt),
+          boltGlow: hexToRgb(p.boltGlow),
+          boltCore: hexToRgb(p.boltCore),
+          orb: hexToRgb(p.orb),
+          spark: hexToRgb(p.spark)
+        };
+      }
+
+      function initVortexSparks() {
+        vortexSparks = [];
+        for (let i = 0; i < 42; i++) {
+          vortexSparks.push({
+            angle: Math.random() * TAU,
+            r: 0.08 + Math.random() * 0.55,
+            speed: 0.05 + Math.random() * 0.09,
+            swirl: (0.4 + Math.random() * 0.8) * (Math.random() < 0.5 ? 1 : -1),
+            size: 1.2 + Math.random() * 1.8,
+            alpha: 0.25 + Math.random() * 0.5
+          });
+        }
+      }
+
+      function showBanner(text, color = '#22b8ff') {
+        statusBanner.textContent = text;
+        statusBanner.style.borderColor = color;
+        statusBanner.classList.add('show');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => statusBanner.classList.remove('show'), 1450);
+      }
+
+      function updateBestLabels() {
+        for (const k of Object.keys(DIFFICULTIES)) {
+          const el = document.getElementById(`best-${k}`);
+          if (el) el.textContent = `BEST ${bestScores[k].toLocaleString('en-US')}`;
+        }
+      }
+
+      function updateHUD() {
+        hudMode.textContent = `${cfg.label} · L${level}`;
+        hudScore.textContent = score.toLocaleString('en-US');
+        hudPercent.textContent = `${claimedPercent.toFixed(1)}%`;
+        progressFill.style.width = `${Math.min(100, claimedPercent)}%`;
+        progressFill.style.background = cfg.pal.progress;
+        progressFill.style.boxShadow = `0 0 12px ${cfg.pal.progress}`;
+        hudLives.textContent = '⚡'.repeat(Math.max(0, lives)) || '—';
+        updateBestLabels();
+      }
+
+      function selectDifficulty(key) {
+        if (!DIFFICULTIES[key]) return;
+        difficultyKey = key;
+        cfg = DIFFICULTIES[key];
+        mainTitle.style.textShadow = `0 0 36px ${cfg.titleGlow}`;
+        canvas.style.boxShadow = `0 0 42px ${cfg.canvasGlow}`;
+        appEl.style.background = `radial-gradient(circle at 50% 45%, ${cfg.pal.bgInner} 0%, ${cfg.pal.bgOuter} 65%, #010206 100%)`;
+        diffButtons.forEach((b) => b.classList.toggle('active', b.dataset.diff === key));
+        rebuildTerritoryBitmap();
+        updateHUD();
+      }
+
+      // ============================================================
+      // High-DPI Plasma Glass Territory Renderer (Zero Pixelation!)
+      // ============================================================
+      function rebuildTerritoryBitmap() {
+        const w = Math.max(1, Math.floor(canvasSize * dpr));
+        const h = w;
+        if (territoryHiRes.width !== w || territoryHiRes.height !== h) {
+          territoryHiRes.width = w;
+          territoryHiRes.height = h;
+          territoryScratch.width = w;
+          territoryScratch.height = h;
+        }
+
+        const fData = territoryImgFast.data;
+        const sData = territoryImgSlow.data;
+        let hasFast = false;
+        let hasSlow = false;
+
+        for (let i = 0; i < GRID_W * GRID_H; i++) {
+          const p = i * 4;
+          if (grid[i] === CELL_CLAIMED) {
+            if (fillStyleGrid[i] === 2) {
+              fData[p + 3] = 0;
+              sData[p] = 255; sData[p + 1] = 255; sData[p + 2] = 255; sData[p + 3] = 255;
+              hasSlow = true;
+            } else {
+              sData[p + 3] = 0;
+              fData[p] = 255; fData[p + 1] = 255; fData[p + 2] = 255; fData[p + 3] = 255;
+              hasFast = true;
+            }
+          } else {
+            fData[p + 3] = 0;
+            sData[p + 3] = 0;
+          }
+        }
+
+        territoryHiResCtx.clearRect(0, 0, w, h);
+        const pal = getPalRgb();
+        const half = w * 0.5;
+
+        const paintLayer = (maskCanvas, maskCtx, imgData, rgb, sheenRgb) => {
+          maskCtx.putImageData(imgData, 0, 0);
+          const sc = territoryScratchCtx;
+          sc.clearRect(0, 0, w, h);
+          sc.globalCompositeOperation = 'source-over';
+          sc.imageSmoothingEnabled = false;
+          sc.drawImage(maskCanvas, 0, 0, w, h);
+          sc.imageSmoothingEnabled = true;
+
+          // Smooth high-DPI radial plasma-glass fill
+          sc.globalCompositeOperation = 'source-in';
+          const grad = sc.createRadialGradient(half, half, w * 0.05, half, half, w * 0.72);
+          grad.addColorStop(0, `rgba(${Math.min(255, Math.round(rgb[0] * 1.45))},${Math.min(255, Math.round(rgb[1] * 1.45))},${Math.min(255, Math.round(rgb[2] * 1.45))},0.78)`);
+          grad.addColorStop(1, `rgba(${Math.round(rgb[0] * 0.62)},${Math.round(rgb[1] * 0.62)},${Math.round(rgb[2] * 0.62)},0.88)`);
+          sc.fillStyle = grad;
+          sc.fillRect(0, 0, w, h);
+
+          // Ultra-crisp 1px native-DPI diagonal holographic energy sheen (no pixelated checkers!)
+          sc.globalCompositeOperation = 'source-atop';
+          sc.strokeStyle = rgbStr(sheenRgb, 0.11);
+          sc.lineWidth = Math.max(1, dpr * 0.75);
+          const step = Math.round(22 * dpr);
+          sc.beginPath();
+          for (let d = -h; d < w + h; d += step) {
+            sc.moveTo(d, 0);
+            sc.lineTo(d - h, h);
+          }
+          sc.stroke();
+
+          sc.globalCompositeOperation = 'source-over';
+          territoryHiResCtx.drawImage(territoryScratch, 0, 0);
+        };
+
+        if (hasFast) {
+          paintLayer(territoryMaskFast, territoryMaskFastCtx, territoryImgFast, cfg.pal.fastFill, pal.bolt);
+        }
+        if (hasSlow) {
+          paintLayer(territoryMaskSlow, territoryMaskSlowCtx, territoryImgSlow, cfg.pal.slowFill, [255, 224, 102]);
+        }
+      }
+
+      // Extract maximal horizontal & vertical runs of BORDER cells -> drawn as lightning rails!
+      function rebuildBorderSegments() {
+        borderSegments = [];
+        let segId = 1;
+
+        // Horizontal runs
+        for (let y = 0; y < GRID_H; y++) {
+          let x = 0;
+          while (x < GRID_W) {
+            if (grid[idx(x, y)] === CELL_BORDER) {
+              const startX = x;
+              while (x + 1 < GRID_W && grid[idx(x + 1, y)] === CELL_BORDER) x++;
+              if (x > startX) {
+                borderSegments.push({ x0: startX, y0: y, x1: x, y1: y, id: segId++ });
+              }
+            }
+            x++;
+          }
+        }
+
+        // Vertical runs
+        for (let x = 0; x < GRID_W; x++) {
+          let y = 0;
+          while (y < GRID_H) {
+            if (grid[idx(x, y)] === CELL_BORDER) {
+              const startY = y;
+              while (y + 1 < GRID_H && grid[idx(x, y + 1)] === CELL_BORDER) y++;
+              if (y > startY) {
+                borderSegments.push({ x0: x, y0: startY, x1: x, y1: y, id: segId++ });
+              }
+            }
+            y++;
+          }
+        }
+      }
+
+      // ============================================================
+      // Board Initialization & Lifecycle
+      // ============================================================
+      function initBoard() {
+        grid.fill(CELL_UNCLAIMED);
+        fillStyleGrid.fill(0);
+
+        for (let x = 0; x < GRID_W; x++) {
+          grid[idx(x, 0)] = CELL_BORDER;
+          grid[idx(x, GRID_H - 1)] = CELL_BORDER;
+        }
+        for (let y = 0; y < GRID_H; y++) {
+          grid[idx(0, y)] = CELL_BORDER;
+          grid[idx(GRID_W - 1, y)] = CELL_BORDER;
+        }
+
+        claimedPercent = 0;
+        levelTime = 0;
+        captureFlashes = [];
+        impactBolts = [];
+        rebuildTerritoryBitmap();
+        rebuildBorderSegments();
+
+        player.x = Math.floor(GRID_W / 2);
+        player.y = GRID_H - 1;
+        player.drawStartX = player.x;
+        player.drawStartY = player.y;
+        player.drawing = false;
+        player.trail = [];
+        player.orbHistory = [{ x: player.x, y: player.y }];
+        player.moveAccum = 0;
+        player.idleTime = 0;
+        fuse.active = false;
+        fuse.index = 0;
+        invulnTime = 1.6;
+
+        // Spawn Plasma Core(s)
+        cores = [];
+        const coreCount = level >= cfg.dualCoreLevel ? 2 : 1;
+        const speed = cfg.coreSpeed + Math.min(16, (level - 1) * 2.8);
+        for (let c = 0; c < coreCount; c++) {
+          const ang = Math.random() * TAU;
+          const cx = GRID_W * (coreCount === 1 ? 0.5 : (c === 0 ? 0.34 : 0.66));
+          const cy = GRID_H * 0.42;
+          cores.push({
+            id: c + 1,
+            x: cx,
+            y: cy,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed,
+            speed,
+            turnTimer: 0.6 + Math.random() * 1.1,
+            armA: { angle: Math.random() * TAU, speed: 2.6 + c * 0.7, len: 5.4 },
+            armB: { angle: Math.random() * TAU, speed: -2.2 - c * 0.6, len: 4.9 },
+            armC: { angle: Math.random() * TAU, speed: 1.7 + c * 0.5, len: 4.3 },
+            growth: 1.0,
+            history: []
+          });
+        }
+
+        // Spawn Edge Sparks (staggered dramatic electric flash-in!)
+        sparks = [];
+        const sparkCount = Math.min(5, cfg.baseSparks + Math.floor((level - 1) / 2));
+        const spSpeed = cfg.sparkSpeed + Math.min(15, (level - 1) * 2.4);
+        for (let s = 0; s < sparkCount; s++) {
+          const startX = Math.floor(GRID_W * ((s + 1) / (sparkCount + 1)));
+          sparks.push({
+            id: s + 1,
+            x: startX,
+            y: 0,
+            dx: s % 2 === 0 ? 1 : -1,
+            dy: 0,
+            speed: spSpeed * (0.92 + (s % 2) * 0.14),
+            accum: 0,
+            spawnDelay: 0.12 + s * 0.36,
+            spawnCharge: 0.62,
+            spawnChargeMax: 0.62,
+            spawnFlash: 0
+          });
+        }
+
+        updateHUD();
+      }
+
+      function startNewGame() {
+        sfx.ensure();
+        sfx.playStart();
+        cfg = DIFFICULTIES[difficultyKey];
+        level = 1;
+        score = 0;
+        nextExtraLife = 50000;
+        lives = 3;
+        beatAccum = 0;
+        beatStep = 0;
+        pulse = 0.8;
+        orbZap = 0;
+        flashAlpha = 0.25;
+        particles = [];
+        popups = [];
+        state = 'playing';
+        titleOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        initBoard();
+        showBanner(`${cfg.label} · LEVEL 1`, cfg.pal.bolt);
+      }
+
+      function nextLevel() {
+        level++;
+        state = 'playing';
+        initBoard();
+        showBanner(`${cfg.label} · LEVEL ${level}`, cfg.pal.bolt);
+      }
+
+      function addScore(pts) {
+        score += Math.round(pts);
+        if (score >= nextExtraLife) {
+          lives = Math.min(5, lives + 1);
+          nextExtraLife += 50000;
+          showBanner('EXTRA LIFE ⚡', '#ffe066');
+        }
+        if (score > bestScores[difficultyKey]) {
+          bestScores[difficultyKey] = score;
+          saveBests();
+        }
+        updateHUD();
+      }
+
+      // ============================================================
+      // Territory Capture (4-Connected BFS Flood-Fill from Cores)
+      // ============================================================
+      function completeCut() {
+        const isSlow = player.drawSlow;
+
+        for (let i = 0; i < player.trail.length; i++) {
+          const pt = player.trail[i];
+          grid[idx(pt.x, pt.y)] = CELL_BORDER;
+        }
+
+        // Label each connected UNCLAIMED component reachable from each Plasma Core.
+        // If a cut splits 2 Cores into separate pockets, the smaller pocket implodes
+        // and its trapped Core is vaporized for a CORE SPLIT bonus — guaranteeing there
+        // is ALWAYS a single connected perimeter and the player can never get stranded!
+        visited.fill(0);
+        const compSizes = [0];
+        const coreComp = new Array(cores.length).fill(0);
+        let nextCompId = 1;
+
+        for (let c = 0; c < cores.length; c++) {
+          const cx = Math.max(1, Math.min(GRID_W - 2, Math.round(cores[c].x)));
+          const cy = Math.max(1, Math.min(GRID_H - 2, Math.round(cores[c].y)));
+          let seed = -1;
+          if (grid[idx(cx, cy)] === CELL_UNCLAIMED) {
+            seed = idx(cx, cy);
+          } else {
+            outer: for (let rad = 1; rad <= 6; rad++) {
+              for (let dy = -rad; dy <= rad; dy++) {
+                for (let dx = -rad; dx <= rad; dx++) {
+                  const nx = cx + dx, ny = cy + dy;
+                  if (nx > 0 && nx < GRID_W - 1 && ny > 0 && ny < GRID_H - 1 && grid[idx(nx, ny)] === CELL_UNCLAIMED) {
+                    seed = idx(nx, ny);
+                    break outer;
+                  }
+                }
+              }
+            }
+          }
+          if (seed === -1) continue;
+
+          if (visited[seed] !== 0) {
+            // Core is in the same connected unclaimed pocket as an earlier Core
+            coreComp[c] = visited[seed];
+          } else {
+            const cid = nextCompId++;
+            coreComp[c] = cid;
+            let qHead = 0, qTail = 0;
+            visited[seed] = cid;
+            bfsQueue[qTail++] = seed;
+
+            while (qHead < qTail) {
+              const cur = bfsQueue[qHead++];
+              const bx = cur % GRID_W;
+              const by = (cur - bx) / GRID_W;
+
+              if (bx > 1) { const n = cur - 1; if (visited[n] === 0 && grid[n] === CELL_UNCLAIMED) { visited[n] = cid; bfsQueue[qTail++] = n; } }
+              if (bx < GRID_W - 2) { const n = cur + 1; if (visited[n] === 0 && grid[n] === CELL_UNCLAIMED) { visited[n] = cid; bfsQueue[qTail++] = n; } }
+              if (by > 1) { const n = cur - GRID_W; if (visited[n] === 0 && grid[n] === CELL_UNCLAIMED) { visited[n] = cid; bfsQueue[qTail++] = n; } }
+              if (by < GRID_H - 2) { const n = cur + GRID_W; if (visited[n] === 0 && grid[n] === CELL_UNCLAIMED) { visited[n] = cid; bfsQueue[qTail++] = n; } }
+            }
+            compSizes[cid] = qTail;
+          }
+        }
+
+        // Keep ONLY the single largest connected component containing a Core
+        let keepComp = 1;
+        for (let cid = 2; cid < compSizes.length; cid++) {
+          if (compSizes[cid] > compSizes[keepComp]) keepComp = cid;
+        }
+
+        // If any Core was isolated in a smaller split pocket, vaporize it for a CORE SPLIT bonus!
+        let splitBonus = 0;
+        if (nextCompId > 2) {
+          const pal = getPalRgb();
+          const surviving = [];
+          for (let c = 0; c < cores.length; c++) {
+            if (coreComp[c] === keepComp) {
+              surviving.push(cores[c]);
+            } else {
+              const dead = cores[c];
+              splitBonus += 5000;
+              flashAlpha = 0.62;
+              shakeTime = 0.32;
+              for (let i = 0; i < 36; i++) {
+                const a = Math.random() * TAU;
+                const spd = 10 + Math.random() * 34;
+                particles.push({
+                  x: dead.x,
+                  y: dead.y,
+                  vx: Math.cos(a) * spd,
+                  vy: Math.sin(a) * spd,
+                  life: 0.45 + Math.random() * 0.45,
+                  maxLife: 0.9,
+                  color: i % 2 === 0 ? '#ffffff' : rgbStr(pal.bolt)
+                });
+              }
+              for (let k = 0; k < 8; k++) {
+                const a = (k / 8) * TAU + Math.random() * 0.4;
+                const d = 10 + Math.random() * 12;
+                impactBolts.push({
+                  x0: dead.x,
+                  y0: dead.y,
+                  x1: dead.x + Math.cos(a) * d,
+                  y1: dead.y + Math.sin(a) * d,
+                  life: 0.36,
+                  maxLife: 0.36,
+                  seed: Math.random() * 1000
+                });
+              }
+            }
+          }
+          if (surviving.length > 0) cores = surviving;
+        }
+
+        const capturedIndices = [];
+        let sumX = 0, sumY = 0;
+        let remainingUnclaimed = 0;
+
+        for (let y = 1; y < GRID_H - 1; y++) {
+          for (let x = 1; x < GRID_W - 1; x++) {
+            const i = idx(x, y);
+            if (grid[i] === CELL_UNCLAIMED) {
+              if (visited[i] === keepComp) {
+                remainingUnclaimed++;
+              } else {
+                grid[i] = CELL_CLAIMED;
+                fillStyleGrid[i] = isSlow ? 2 : 1;
+                capturedIndices.push(i);
+                sumX += x;
+                sumY += y;
+              }
+            }
+          }
+        }
+
+        // Recompute clean 4-connected BORDER
+        for (let y = 0; y < GRID_H; y++) {
+          for (let x = 0; x < GRID_W; x++) {
+            const i = idx(x, y);
+            if (grid[i] === CELL_BORDER || grid[i] === CELL_CLAIMED) {
+              let touchesVoid = false;
+              for (let dy = -1; dy <= 1 && !touchesVoid; dy++) {
+                const ny = y + dy;
+                if (ny < 0 || ny >= GRID_H) continue;
+                for (let dx = -1; dx <= 1; dx++) {
+                  const nx = x + dx;
+                  if (nx < 0 || nx >= GRID_W) continue;
+                  if (grid[idx(nx, ny)] === CELL_UNCLAIMED) {
+                    touchesVoid = true;
+                    break;
+                  }
+                }
+              }
+              if (touchesVoid) {
+                grid[i] = CELL_BORDER;
+              } else {
+                if (grid[i] === CELL_BORDER && fillStyleGrid[i] === 0) {
+                  fillStyleGrid[i] = isSlow ? 2 : 1;
+                }
+                grid[i] = CELL_CLAIMED;
+              }
+            }
+          }
+        }
+
+        if (grid[idx(player.x, player.y)] !== CELL_BORDER) {
+          const snapped = findNearestBorder(player.x, player.y);
+          player.x = snapped.x;
+          player.y = snapped.y;
+        }
+        player.drawing = false;
+        player.trail = [];
+        player.idleTime = 0;
+        fuse.active = false;
+        fuse.index = 0;
+        orbZap = 1.0;
+
+        for (let s = 0; s < sparks.length; s++) {
+          const sp = sparks[s];
+          if (grid[idx(sp.x, sp.y)] !== CELL_BORDER) {
+            const snapped = findNearestBorder(sp.x, sp.y, player.x, player.y, 12);
+            sp.x = snapped.x;
+            sp.y = snapped.y;
+            sp.accum = 0;
+            sp.spawnDelay = 0.04;
+            sp.spawnCharge = 0.52;
+            sp.spawnChargeMax = 0.52;
+            sp.spawnFlash = 0;
+          }
+        }
+
+        const prevPct = claimedPercent;
+        claimedPercent = ((totalInterior - remainingUnclaimed) / totalInterior) * 100;
+        const pctGain = Math.max(0, claimedPercent - prevPct);
+        const mult = isSlow ? 2 : 1;
+        const bigBonus = pctGain >= 15 ? 1.5 : 1.0;
+        const diffBonus = difficultyKey === 'extreme' ? 1.5 : (difficultyKey === 'fast' ? 1.25 : 1.0);
+        const pts = Math.round((capturedIndices.length * 4 + pctGain * 140) * mult * bigBonus * diffBonus) + splitBonus;
+
+        if (capturedIndices.length > 0) {
+          captureFlashes.push({
+            cells: Int32Array.from(capturedIndices),
+            alpha: 0.92,
+            isSlow
+          });
+          popups.push({
+            x: sumX / capturedIndices.length,
+            y: sumY / capturedIndices.length,
+            text: splitBonus > 0 ? `CORE SPLIT! +${pctGain.toFixed(1)}%` : `+${pctGain.toFixed(1)}%`,
+            sub: isSlow ? `2× GOLD +${pts}` : `+${pts}`,
+            color: (isSlow || splitBonus > 0) ? '#ffe066' : cfg.pal.bolt,
+            life: 1.4,
+            maxLife: 1.4
+          });
+        }
+
+        if (splitBonus > 0) {
+          showBanner(`CORE SPLIT! +${splitBonus.toLocaleString('en-US')}`, '#ffe066');
+        }
+
+        addScore(pts);
+        sfx.playCaptureZap(pctGain, isSlow, difficultyKey);
+        rebuildTerritoryBitmap();
+        rebuildBorderSegments();
+
+        if (claimedPercent >= TARGET_PERCENT) {
+          const extraPct = Math.max(0, claimedPercent - TARGET_PERCENT);
+          const clearBonus = Math.round((2500 * level + extraPct * 500) * diffBonus);
+          addScore(clearBonus);
+          sfx.playLevelClear();
+          flashAlpha = 0.58;
+          state = 'levelclear';
+          levelClearTimer = 1.9;
+          showBanner(`CLEAR! +${clearBonus.toLocaleString('en-US')}`, '#ffe066');
+        }
+      }
+
+      function findNearestBorder(ox, oy, avoidX = -999, avoidY = -999, minAvoid = 0) {
+        let bestX = ox, bestY = oy, bestD = Infinity;
+        for (let y = 0; y < GRID_H; y++) {
+          for (let x = 0; x < GRID_W; x++) {
+            if (grid[idx(x, y)] === CELL_BORDER) {
+              if (minAvoid > 0 && Math.hypot(x - avoidX, y - avoidY) < minAvoid) continue;
+              const d = Math.hypot(x - ox, y - oy);
+              if (d < bestD) { bestD = d; bestX = x; bestY = y; }
+            }
+          }
+        }
+        return { x: bestX, y: bestY };
+      }
+
+      // ============================================================
+      // Hit / Electric Overload Handling
+      // ============================================================
+      function handlePlayerHit(hitX, hitY) {
+        if (invulnTime > 0 || state !== 'playing') return;
+
+        sfx.playZapHit();
+        shakeTime = 0.4;
+        flashAlpha = 0.72;
+        lives--;
+
+        const pal = getPalRgb();
+        for (let i = 0; i < 38; i++) {
+          const a = Math.random() * TAU;
+          const spd = 12 + Math.random() * 36;
+          particles.push({
+            x: hitX,
+            y: hitY,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            life: 0.42 + Math.random() * 0.42,
+            maxLife: 0.84,
+            color: i % 2 === 0 ? '#ffffff' : rgbStr(pal.bolt)
+          });
+        }
+
+        // Radial fractal lightning forks at impact point (ZYKLO style!)
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * TAU + (Math.random() - 0.5) * 0.45;
+          const dist = 10 + Math.random() * 14;
+          impactBolts.push({
+            x0: hitX,
+            y0: hitY,
+            x1: hitX + Math.cos(a) * dist,
+            y1: hitY + Math.sin(a) * dist,
+            life: 0.38,
+            maxLife: 0.38,
+            seed: Math.random() * 1000
+          });
+        }
+
+        if (player.drawing) {
+          for (let i = 0; i < player.trail.length; i++) {
+            const pt = player.trail[i];
+            if (grid[idx(pt.x, pt.y)] === CELL_TRAIL) {
+              grid[idx(pt.x, pt.y)] = CELL_UNCLAIMED;
+            }
+          }
+          player.x = player.drawStartX;
+          player.y = player.drawStartY;
+          if (grid[idx(player.x, player.y)] !== CELL_BORDER) {
+            const snapped = findNearestBorder(player.x, player.y);
+            player.x = snapped.x;
+            player.y = snapped.y;
+          }
+          player.drawing = false;
+          player.trail = [];
+          player.orbHistory = [{ x: player.x, y: player.y }];
+        }
+
+        fuse.active = false;
+        fuse.index = 0;
+        player.idleTime = 0;
+        invulnTime = 2.0;
+        updateHUD();
+
+        if (lives <= 0) {
+          state = 'gameover';
+          gameOverTime = performance.now();
+          let isRec = false;
+          if (score >= bestScores[difficultyKey] && score > 0) {
+            bestScores[difficultyKey] = score;
+            saveBests();
+            isRec = true;
+          }
+          updateBestLabels();
+          goScore.textContent = score.toLocaleString('en-US');
+          goSub.textContent = `LEVEL ${level} · ${cfg.label}`;
+          goRecord.textContent = isRec ? '★ NEW RECORD! ★' : `BEST: ${bestScores[difficultyKey].toLocaleString('en-US')}`;
+          gameOverOverlay.classList.remove('hidden');
+        if (window.SparkadeScores) window.SparkadeScores.show({ game: 'plasmacut', score: score, mode: difficultyKey, overlay: gameOverOverlay });
+        } else {
+          showBanner(`ZAPPED! ${lives} LEFT`, '#ff4d6d');
+        }
+      }
+
+      function backToMenu() {
+        state = 'title';
+        gameOverOverlay.classList.add('hidden');
+        titleOverlay.classList.remove('hidden');
+        updateBestLabels();
+      }
+
+      // ============================================================
+      // Input Handling
+      // ============================================================
+      function pushDir(d) {
+        lastDirPriority = lastDirPriority.filter((x) => x !== d);
+        lastDirPriority.unshift(d);
+      }
+
+      function removeDir(d) {
+        lastDirPriority = lastDirPriority.filter((x) => x !== d);
+      }
+
+      function getActiveDirection() {
+        if (touchDir) return touchDir;
+        if (lastDirPriority.length > 0) return lastDirPriority[0];
+        if (swipeDir) return swipeDir;
+        return null;
+      }
+
+      function isSlowActive() {
+        return keys.shift || slowToggle;
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); keys.up = true; pushDir('up'); swipeDir = null; }
+        else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); keys.down = true; pushDir('down'); swipeDir = null; }
+        else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          e.preventDefault(); keys.left = true; pushDir('left'); swipeDir = null;
+          if (state === 'title') {
+            const ks = Object.keys(DIFFICULTIES);
+            selectDifficulty(ks[(ks.indexOf(difficultyKey) - 1 + ks.length) % ks.length]);
+          }
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          e.preventDefault(); keys.right = true; pushDir('right'); swipeDir = null;
+          if (state === 'title') {
+            const ks = Object.keys(DIFFICULTIES);
+            selectDifficulty(ks[(ks.indexOf(difficultyKey) + 1) % ks.length]);
+          }
+        } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { keys.shift = true; }
+        else if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          if (state === 'title') startNewGame();
+          else if (state === 'gameover' && performance.now() - gameOverTime > 320) startNewGame();
+        } else if (e.code === 'Escape') {
+          if (state === 'gameover' || state === 'playing') backToMenu();
+        } else if (e.code === 'KeyM') {
+          const m = sfx.toggleMute();
+          muteLabel.textContent = m ? 'SFX OFF' : 'SFX ON';
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') { keys.up = false; removeDir('up'); }
+        else if (e.code === 'ArrowDown' || e.code === 'KeyS') { keys.down = false; removeDir('down'); }
+        else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { keys.left = false; removeDir('left'); }
+        else if (e.code === 'ArrowRight' || e.code === 'KeyD') { keys.right = false; removeDir('right'); }
+        else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { keys.shift = false; }
+      });
+
+      window.addEventListener('blur', () => {
+        keys.up = keys.down = keys.left = keys.right = keys.shift = false;
+        lastDirPriority = [];
+        touchDir = null;
+        swipeDir = null;
+      });
+
+      padButtons.forEach((btn) => {
+        const dir = btn.dataset.dir;
+        const press = (e) => {
+          e.preventDefault();
+          sfx.ensure();
+          touchDir = dir;
+          swipeDir = null;
+          padButtons.forEach((b) => b.classList.toggle('pressed', b === btn));
+        };
+        const release = (e) => {
+          e.preventDefault();
+          if (touchDir === dir) touchDir = null;
+          btn.classList.remove('pressed');
+        };
+        btn.addEventListener('pointerdown', press);
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('pointerleave', release);
+      });
+
+      slowBtn.addEventListener('click', () => {
+        slowToggle = !slowToggle;
+        slowBtn.classList.toggle('active', slowToggle);
+        slowState.textContent = slowToggle ? 'ON' : 'OFF';
+        slowBtn.blur();
+      });
+
+      let swipeOrigin = null;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state !== 'playing') return;
+        sfx.ensure();
+        swipeOrigin = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!swipeOrigin || e.pointerId !== swipeOrigin.id) return;
+        const dx = e.clientX - swipeOrigin.x;
+        const dy = e.clientY - swipeOrigin.y;
+        if (Math.hypot(dx, dy) > 16) {
+          swipeDir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+          swipeOrigin.x = e.clientX;
+          swipeOrigin.y = e.clientY;
+        }
+      });
+      const endSwipe = (e) => {
+        if (swipeOrigin && e.pointerId === swipeOrigin.id) {
+          swipeOrigin = null;
+          swipeDir = null;
+        }
+      };
+      window.addEventListener('pointerup', endSwipe);
+      window.addEventListener('pointercancel', endSwipe);
+
+      diffButtons.forEach((b) => b.addEventListener('click', () => selectDifficulty(b.dataset.diff)));
+      startBtn.addEventListener('click', startNewGame);
+      retryBtn.addEventListener('click', startNewGame);
+      menuBtn.addEventListener('click', backToMenu);
+      muteBtn.addEventListener('click', () => {
+        const m = sfx.toggleMute();
+        muteLabel.textContent = m ? 'SFX OFF' : 'SFX ON';
+        muteBtn.blur();
+      });
+
+      function handleResize() {
+        const rect = arenaWrap.getBoundingClientRect();
+        const size = Math.max(220, Math.floor(Math.min(rect.width, rect.height)));
+        canvasSize = size;
+        cellPx = canvasSize / GRID_W;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = `${size}px`;
+        canvas.style.height = `${size}px`;
+        canvas.width = Math.floor(size * dpr);
+        canvas.height = Math.floor(size * dpr);
+        rebuildTerritoryBitmap();
+      }
+      window.addEventListener('resize', handleResize);
+      handleResize();
+
+      // ============================================================
+      // Simulation Update
+      // ============================================================
+      function stepPlayerOneCell(dir) {
+        const dx = dir === 'right' ? 1 : (dir === 'left' ? -1 : 0);
+        const dy = dir === 'down' ? 1 : (dir === 'up' ? -1 : 0);
+        const nx = player.x + dx;
+        const ny = player.y + dy;
+        if (!inBounds(nx, ny)) return false;
+
+        const targetCell = grid[idx(nx, ny)];
+
+        if (!player.drawing) {
+          if (targetCell === CELL_BORDER) {
+            player.x = nx;
+            player.y = ny;
+            return true;
+          } else if (targetCell === CELL_UNCLAIMED) {
+            player.drawing = true;
+            player.drawSlow = isSlowActive();
+            player.drawStartX = player.x;
+            player.drawStartY = player.y;
+            player.x = nx;
+            player.y = ny;
+            player.trail = [{ x: nx, y: ny }];
+            grid[idx(nx, ny)] = CELL_TRAIL;
+            player.idleTime = 0;
+            fuse.active = false;
+            fuse.index = 0;
+            sfx.playCutCrackle(player.drawSlow);
+            return true;
+          }
+          return false;
+        } else {
+          if (targetCell === CELL_UNCLAIMED) {
+            player.x = nx;
+            player.y = ny;
+            player.trail.push({ x: nx, y: ny });
+            grid[idx(nx, ny)] = CELL_TRAIL;
+            player.idleTime = 0;
+            fuse.active = false;
+            sfx.playCutCrackle(player.drawSlow);
+            return true;
+          } else if (targetCell === CELL_BORDER) {
+            if (nx === player.drawStartX && ny === player.drawStartY && player.trail.length <= 2) {
+              return false;
+            }
+            player.x = nx;
+            player.y = ny;
+            completeCut();
+            return true;
+          }
+          return false;
+        }
+      }
+
+      function updateCores(dt) {
+        for (let c = 0; c < cores.length; c++) {
+          const core = cores[c];
+          core.turnTimer -= dt;
+          if (core.turnTimer <= 0) {
+            core.turnTimer = 0.55 + Math.random() * 1.1;
+            const curAng = Math.atan2(core.vy, core.vx);
+            const delta = (Math.random() - 0.5) * 1.35;
+            core.vx = Math.cos(curAng + delta) * core.speed;
+            core.vy = Math.sin(curAng + delta) * core.speed;
+          }
+
+          const nx = core.x + core.vx * dt;
+          const testX = Math.round(nx + Math.sign(core.vx) * 1.3);
+          const curY = Math.round(core.y);
+          if (!inBounds(testX, curY) || grid[idx(testX, curY)] === CELL_BORDER || grid[idx(testX, curY)] === CELL_CLAIMED) {
+            core.vx = -core.vx;
+          } else {
+            core.x = nx;
+          }
+
+          const ny = core.y + core.vy * dt;
+          const curX = Math.round(core.x);
+          const testY = Math.round(ny + Math.sign(core.vy) * 1.3);
+          if (!inBounds(curX, testY) || grid[idx(curX, testY)] === CELL_BORDER || grid[idx(curX, testY)] === CELL_CLAIMED) {
+            core.vy = -core.vy;
+          } else {
+            core.y = ny;
+          }
+
+          // Safety clamp strictly inside UNCLAIMED void
+          const rx = Math.max(1, Math.min(GRID_W - 2, Math.round(core.x)));
+          const ry = Math.max(1, Math.min(GRID_H - 2, Math.round(core.y)));
+          if (grid[idx(rx, ry)] !== CELL_UNCLAIMED && grid[idx(rx, ry)] !== CELL_TRAIL) {
+            outerCore: for (let rad = 1; rad <= 8; rad++) {
+              for (let dy = -rad; dy <= rad; dy++) {
+                for (let dx = -rad; dx <= rad; dx++) {
+                  const tx = rx + dx, ty = ry + dy;
+                  if (tx > 0 && tx < GRID_W - 1 && ty > 0 && ty < GRID_H - 1 && grid[idx(tx, ty)] === CELL_UNCLAIMED) {
+                    core.x = tx;
+                    core.y = ty;
+                    break outerCore;
+                  }
+                }
+              }
+            }
+          }
+
+          // Slowly grow the lightning anomaly over time in the level!
+          const growRate = difficultyKey === 'extreme' ? 0.022 : (difficultyKey === 'fast' ? 0.017 : 0.013);
+          core.growth = state === 'playing' ? Math.min(2.35, 1 + levelTime * growRate) : 1.0;
+          const g = core.growth * (1 + pulse * 0.05);
+
+          core.armA.angle += core.armA.speed * dt;
+          core.armB.angle += core.armB.speed * dt;
+          core.armC.angle += core.armC.speed * dt;
+          const ax = core.x + Math.cos(core.armA.angle) * core.armA.len * g;
+          const ay = core.y + Math.sin(core.armA.angle) * core.armA.len * g;
+          const bx = core.x + Math.cos(core.armB.angle) * core.armB.len * g;
+          const by = core.y + Math.sin(core.armB.angle) * core.armB.len * g;
+          const cx2 = core.x + Math.cos(core.armC.angle) * core.armC.len * g;
+          const cy2 = core.y + Math.sin(core.armC.angle) * core.armC.len * g;
+
+          core.history.unshift({ ax, ay, bx, by, cx2, cy2, cx: core.x, cy: core.y });
+          if (core.history.length > 7) core.history.pop();
+
+          if (player.drawing && state === 'playing') {
+            // Sample along all 3 growing lightning arms so hitbox stays 100% honest as they expand
+            const arms = [[ax, ay], [bx, by], [cx2, cy2]];
+            const checkPts = [[core.x, core.y]];
+            for (let a = 0; a < 3; a++) {
+              const ex = arms[a][0], ey = arms[a][1];
+              checkPts.push(
+                [core.x + (ex - core.x) * 0.33, core.y + (ey - core.y) * 0.33],
+                [core.x + (ex - core.x) * 0.67, core.y + (ey - core.y) * 0.67],
+                [ex, ey]
+              );
+            }
+            for (let p = 0; p < checkPts.length; p++) {
+              const gx = Math.round(checkPts[p][0]);
+              const gy = Math.round(checkPts[p][1]);
+              if (inBounds(gx, gy) && grid[idx(gx, gy)] === CELL_TRAIL) {
+                handlePlayerHit(gx, gy);
+                return;
+              }
+              if (Math.hypot(checkPts[p][0] - player.x, checkPts[p][1] - player.y) < 1.35) {
+                handlePlayerHit(player.x, player.y);
+                return;
+              }
+            }
+          }
+        }
+      }
+
+      function updateSparks(dt) {
+        const dirs = [
+          { dx: 1, dy: 0 },
+          { dx: -1, dy: 0 },
+          { dx: 0, dy: 1 },
+          { dx: 0, dy: -1 }
+        ];
+
+        const pal = getPalRgb();
+        for (let s = 0; s < sparks.length; s++) {
+          const sp = sparks[s];
+
+          // Handle staggered spawn-in charge & flash burst before patrolling!
+          if (sp.spawnDelay > 0) {
+            sp.spawnDelay = Math.max(0, sp.spawnDelay - dt);
+            continue;
+          }
+          if (sp.spawnCharge > 0) {
+            sp.spawnCharge -= dt;
+            if (sp.spawnCharge <= 0) {
+              sp.spawnCharge = 0;
+              sp.spawnFlash = 1.0;
+              if (state === 'playing') sfx.playSparkSpawn();
+              // Burst of sparks + brief electric flash forks on materialization!
+              for (let i = 0; i < 16; i++) {
+                const a = Math.random() * TAU;
+                const spd = 8 + Math.random() * 24;
+                particles.push({
+                  x: sp.x,
+                  y: sp.y,
+                  vx: Math.cos(a) * spd,
+                  vy: Math.sin(a) * spd,
+                  life: 0.25 + Math.random() * 0.25,
+                  maxLife: 0.5,
+                  color: i % 2 === 0 ? '#ffffff' : rgbStr(pal.spark)
+                });
+              }
+              for (let k = 0; k < 5; k++) {
+                const a = (k / 5) * TAU + Math.random() * 0.6;
+                const d = 6 + Math.random() * 7;
+                impactBolts.push({
+                  x0: sp.x,
+                  y0: sp.y,
+                  x1: sp.x + Math.cos(a) * d,
+                  y1: sp.y + Math.sin(a) * d,
+                  life: 0.24,
+                  maxLife: 0.24,
+                  seed: Math.random() * 1000,
+                  isSparkFlash: true
+                });
+              }
+            }
+            continue;
+          }
+          if (sp.spawnFlash > 0) {
+            sp.spawnFlash = Math.max(0, sp.spawnFlash - dt * 2.6);
+          }
+
+          sp.accum += sp.speed * dt;
+          while (sp.accum >= 1) {
+            sp.accum -= 1;
+            const valid = [];
+            for (let d = 0; d < 4; d++) {
+              const nx = sp.x + dirs[d].dx;
+              const ny = sp.y + dirs[d].dy;
+              if (inBounds(nx, ny) && grid[idx(nx, ny)] === CELL_BORDER) valid.push(dirs[d]);
+            }
+            if (valid.length > 0) {
+              const straight = valid.find((d) => d.dx === sp.dx && d.dy === sp.dy);
+              const nonRev = valid.filter((d) => !(d.dx === -sp.dx && d.dy === -sp.dy));
+              let chosen;
+              if (straight && (nonRev.length === 1 || Math.random() < 0.72)) chosen = straight;
+              else if (nonRev.length > 0) chosen = nonRev[Math.floor(Math.random() * nonRev.length)];
+              else chosen = valid[0];
+              sp.dx = chosen.dx;
+              sp.dy = chosen.dy;
+              sp.x += sp.dx;
+              sp.y += sp.dy;
+            }
+            if (state === 'playing' && Math.hypot(sp.x - player.x, sp.y - player.y) < 1.25) {
+              handlePlayerHit(player.x, player.y);
+              return;
+            }
+          }
+        }
+      }
+
+      function update(dt) {
+        ambientTime += dt;
+        radarOffset = (radarOffset - dt * 36 + 72) % 72;
+        pulse = Math.max(0, pulse - dt * 4.5);
+        orbZap = Math.max(0, orbZap - dt * 6.0);
+        if (invulnTime > 0) invulnTime = Math.max(0, invulnTime - dt);
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+        if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 2.2);
+
+        // Ambient swirling vortex sparks
+        for (let i = 0; i < vortexSparks.length; i++) {
+          const vs = vortexSparks[i];
+          vs.r -= vs.speed * dt;
+          vs.angle += vs.swirl * dt;
+          if (vs.r < 0.04) {
+            vs.r = 0.55 + Math.random() * 0.15;
+            vs.angle = Math.random() * TAU;
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.94;
+          p.vy *= 0.94;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = impactBolts.length - 1; i >= 0; i--) {
+          impactBolts[i].life -= dt;
+          if (impactBolts[i].life <= 0) impactBolts.splice(i, 1);
+        }
+
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pop = popups[i];
+          pop.y -= 7 * dt;
+          pop.life -= dt;
+          if (pop.life <= 0) popups.splice(i, 1);
+        }
+
+        for (let i = captureFlashes.length - 1; i >= 0; i--) {
+          captureFlashes[i].alpha -= dt * 2.3;
+          if (captureFlashes[i].alpha <= 0) captureFlashes.splice(i, 1);
+        }
+
+        if (state === 'levelclear') {
+          levelClearTimer -= dt;
+          if (levelClearTimer <= 0) nextLevel();
+          return;
+        }
+
+        if (state !== 'playing') {
+          // Live animated plasma core & sparks on Title Screen!
+          updateCores(dt * 0.7);
+          updateSparks(dt * 0.7);
+          return;
+        }
+
+        // Active gameplay timer & beat pulse
+        levelTime += dt;
+        const stepInterval = 60 / cfg.bpm / 4;
+        beatAccum += dt;
+        while (beatAccum >= stepInterval) {
+          beatAccum -= stepInterval;
+          sfx.playBeatStep(beatStep);
+          if (beatStep % 4 === 0) pulse = 1.0;
+          beatStep++;
+        }
+
+        // Player movement
+        const dir = getActiveDirection();
+        const moveSpeed = player.drawing ? (player.drawSlow ? 16.5 : 30) : 34;
+
+        let movedThisFrame = false;
+        if (dir) {
+          player.moveAccum += moveSpeed * dt;
+          while (player.moveAccum >= 1) {
+            player.moveAccum -= 1;
+            const ok = stepPlayerOneCell(dir);
+            if (ok) {
+              movedThisFrame = true;
+              player.orbHistory.push({ x: player.x, y: player.y });
+              if (player.orbHistory.length > 10) player.orbHistory.shift();
+            } else {
+              player.moveAccum = 0;
+              break;
+            }
+            if (state !== 'playing') return;
+          }
+        } else {
+          player.moveAccum = 0;
+        }
+
+        // Fuse chases stalled player along lightning trail
+        if (player.drawing && !movedThisFrame) {
+          player.idleTime += dt;
+          if (player.idleTime > 0.45 && player.trail.length > 0) {
+            if (!fuse.active) {
+              fuse.active = true;
+              fuse.index = 0;
+              fuse.accum = 0;
+            }
+            fuse.accum += 26 * dt;
+            while (fuse.accum >= 1 && fuse.active) {
+              fuse.accum -= 1;
+              fuse.index++;
+              if (fuse.index >= player.trail.length - 1) {
+                handlePlayerHit(player.x, player.y);
+                return;
+              }
+            }
+          }
+        }
+
+        updateCores(dt);
+        if (state !== 'playing') return;
+        updateSparks(dt);
+      }
+
+      // ============================================================
+      // Organic Fractal Lightning Primitives (ZYKLO / VOLTMAZE DNA!)
+      // ============================================================
+      function buildBoltPath(x0, y0, x1, y1, depth, jitter, seed, chaos) {
+        let pts = [[x0, y0], [x1, y1]];
+        let disp = jitter;
+        let s = seed;
+        const lvls = Math.max(1, Math.min(3, depth));
+
+        for (let d = 0; d < lvls; d++) {
+          const next = [pts[0]];
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i];
+            const b = pts[i + 1];
+            const dx = b[0] - a[0];
+            const dy = b[1] - a[1];
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+
+            s += 13.37;
+            const splitT = 0.5 + hashSigned(s) * (0.2 + chaos * 0.09);
+            s += 29.11;
+            const r = hashSigned(s);
+            const sign = r >= 0 ? 1 : -1;
+            const mag = Math.pow(Math.abs(r), 1.35 - chaos * 0.45);
+            const off = sign * mag * disp;
+
+            next.push([a[0] + dx * splitT + nx * off, a[1] + dy * splitT + ny * off]);
+            next.push(b);
+          }
+          pts = next;
+          disp *= (0.54 + chaos * 0.1);
+        }
+        return pts;
+      }
+
+      function strokeBolt(pts, glowRgb, bodyRgb, coreRgb, widthMult, alpha) {
+        const trace = () => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        };
+
+        ctx.lineJoin = 'miter';
+        ctx.miterLimit = 5;
+        ctx.lineCap = 'round';
+
+        trace();
+        ctx.strokeStyle = rgbStr(glowRgb, 0.24 * alpha);
+        ctx.lineWidth = 8.5 * widthMult;
+        ctx.stroke();
+
+        trace();
+        ctx.strokeStyle = rgbStr(bodyRgb, 0.88 * alpha);
+        ctx.lineWidth = 3.0 * widthMult;
+        ctx.stroke();
+
+        trace();
+        ctx.strokeStyle = rgbStr(coreRgb, 0.96 * alpha);
+        ctx.lineWidth = 1.2 * widthMult;
+        ctx.stroke();
+      }
+
+      // ============================================================
+      // Rendering
+      // ============================================================
+      function draw() {
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const pal = getPalRgb();
+        const bCfg = cfg.bolt;
+        const flickerTick = Math.floor(ambientTime * bCfg.flickerHz);
+        const half = canvasSize * 0.5;
+
+        let sx = 0, sy = 0;
+        if (shakeTime > 0) {
+          const m = 10 * (shakeTime / 0.4);
+          sx = (Math.random() * 2 - 1) * m;
+          sy = (Math.random() * 2 - 1) * m;
+        }
+        ctx.translate(sx, sy);
+
+        // 1. Stormy Radial Backdrop + Concentric Radar Rings + Swirling Vortex Sparks
+        const bgGrad = ctx.createRadialGradient(half, half, 12, half, half, canvasSize * 0.72);
+        bgGrad.addColorStop(0, rgbStr(pal.bgInner));
+        bgGrad.addColorStop(0.6, rgbStr(pal.bgOuter));
+        bgGrad.addColorStop(1, '#02040a');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+        // Subtle radar rings inside the open void
+        for (let r = 36 + radarOffset; r < canvasSize * 0.75; r += 72) {
+          const fade = Math.max(0, 1 - r / (canvasSize * 0.72));
+          ctx.beginPath();
+          ctx.arc(half, half, r, 0, TAU);
+          ctx.strokeStyle = rgbStr(pal.grid, (0.09 + pulse * 0.05) * fade);
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+
+        // Subtle radial sector rays matching ZYKLO & VOLTMAZE (no square grid!)
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU + ambientTime * 0.04;
+          ctx.beginPath();
+          ctx.moveTo(half, half);
+          ctx.lineTo(half + Math.cos(a) * canvasSize * 0.78, half + Math.sin(a) * canvasSize * 0.78);
+          ctx.strokeStyle = rgbStr(pal.grid, 0.08 + pulse * 0.04);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        // Swirling charged sparks in the open field
+        for (let i = 0; i < vortexSparks.length; i++) {
+          const vs = vortexSparks[i];
+          const px = half + Math.cos(vs.angle) * vs.r * canvasSize;
+          const py = half + Math.sin(vs.angle) * vs.r * canvasSize;
+          const tx = half + Math.cos(vs.angle - vs.swirl * 0.06) * (vs.r + 0.025) * canvasSize;
+          const ty = half + Math.sin(vs.angle - vs.swirl * 0.06) * (vs.r + 0.025) * canvasSize;
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(px, py);
+          ctx.strokeStyle = rgbStr(pal.bolt, vs.alpha * 0.55);
+          ctx.lineWidth = vs.size * 0.75;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(px, py, vs.size * 0.6, 0, TAU);
+          ctx.fillStyle = rgbStr(pal.boltCore, vs.alpha * 0.8);
+          ctx.fill();
+        }
+
+        // 2. High-DPI Smooth Plasma Glass Claimed Territory
+        ctx.drawImage(territoryHiRes, 0, 0, canvasSize, canvasSize);
+
+        // 3. Fresh Capture Surge Flash
+        for (let f = 0; f < captureFlashes.length; f++) {
+          const cf = captureFlashes[f];
+          ctx.fillStyle = cf.isSlow
+            ? `rgba(255, 224, 102, ${cf.alpha * 0.62})`
+            : rgbStr(pal.boltCore, cf.alpha * 0.52);
+          const cells = cf.cells;
+          for (let i = 0; i < cells.length; i++) {
+            const ci = cells[i];
+            const x = ci % GRID_W;
+            const y = (ci - x) / GRID_W;
+            ctx.fillRect(x * cellPx, y * cellPx, cellPx + 0.6, cellPx + 0.6);
+          }
+        }
+
+        // 4. Crackling High-Voltage Perimeter Rails (Cached segments!)
+        for (let i = 0; i < borderSegments.length; i++) {
+          const seg = borderSegments[i];
+          const x0 = (seg.x0 + 0.5) * cellPx;
+          const y0 = (seg.y0 + 0.5) * cellPx;
+          const x1 = (seg.x1 + 0.5) * cellPx;
+          const y1 = (seg.y1 + 0.5) * cellPx;
+          const span = Math.hypot(x1 - x0, y1 - y0);
+          const depth = span > 140 ? bCfg.depth : (span > 45 ? 2 : 1);
+          const rate = bCfg.flickerHz * (0.72 + 0.55 * Math.abs(hashSigned(seg.id * 3.1)));
+          const localTick = Math.floor(ambientTime * rate + seg.id * 7.3);
+          const pts = buildBoltPath(x0, y0, x1, y1, depth, bCfg.jitter, seg.id * 23.7 + localTick * 9.1, bCfg.chaos);
+          strokeBolt(pts, pal.boltGlow, pal.bolt, pal.boltCore, 0.72, 0.96);
+        }
+
+        // 5. Active Cutting Line as Crackling Plasma Lightning!
+        if (player.drawing && player.trail.length > 0) {
+          const isGold = player.drawSlow;
+          const tGlow = isGold ? [255, 145, 0] : pal.boltGlow;
+          const tBody = isGold ? [255, 214, 70] : pal.orb;
+          const tCore = [255, 255, 255];
+
+          // Extract corner vertices of the trail so each straight leg crackles as a lightning arc!
+          const corners = [{ x: player.drawStartX, y: player.drawStartY }];
+          for (let i = 0; i < player.trail.length; i++) {
+            const pt = player.trail[i];
+            const prev = corners[corners.length - 1];
+            const next = player.trail[i + 1];
+            if (!next || ((pt.x - prev.x) !== (next.x - pt.x) || (pt.y - prev.y) !== (next.y - pt.y))) {
+              corners.push(pt);
+            }
+          }
+
+          for (let i = 0; i < corners.length - 1; i++) {
+            const a = corners[i];
+            const b = corners[i + 1];
+            const x0 = (a.x + 0.5) * cellPx;
+            const y0 = (a.y + 0.5) * cellPx;
+            const x1 = (b.x + 0.5) * cellPx;
+            const y1 = (b.y + 0.5) * cellPx;
+            const len = Math.hypot(x1 - x0, y1 - y0);
+            const depth = len > 90 ? 3 : (len > 25 ? 2 : 1);
+            const pts = buildBoltPath(x0, y0, x1, y1, depth, 4.2, flickerTick * 17.3 + i * 37, 0.65);
+            strokeBolt(pts, tGlow, tBody, tCore, 1.0, 1.0);
+          }
+
+          // Sizzling Fuse Spark if stalled!
+          if (fuse.active && fuse.index < player.trail.length) {
+            const fp = player.trail[fuse.index];
+            const fx = (fp.x + 0.5) * cellPx;
+            const fy = (fp.y + 0.5) * cellPx;
+            for (let k = 0; k < 4; k++) {
+              const ang = (k / 4) * TAU + ambientTime * 15;
+              const fPts = buildBoltPath(fx, fy, fx + Math.cos(ang) * 14, fy + Math.sin(ang) * 14, 1, 4, flickerTick * 11 + k * 7, 0.8);
+              strokeBolt(fPts, [255, 40, 0], [255, 160, 20], [255, 255, 220], 0.55, 0.95);
+            }
+          }
+        }
+
+        // 6. Plasma Cores — Crackling Multi-Arc Arc Anomalies!
+        for (let c = 0; c < cores.length; c++) {
+          const core = cores[c];
+          const hist = core.history;
+
+          // Ghost neon energy afterimages
+          for (let h = hist.length - 1; h >= 1; h--) {
+            const seg = hist[h];
+            const t = 1 - h / hist.length;
+            ctx.beginPath();
+            ctx.moveTo((seg.ax + 0.5) * cellPx, (seg.ay + 0.5) * cellPx);
+            ctx.lineTo((seg.cx + 0.5) * cellPx, (seg.cy + 0.5) * cellPx);
+            ctx.lineTo((seg.bx + 0.5) * cellPx, (seg.by + 0.5) * cellPx);
+            ctx.lineTo((seg.cx2 + 0.5) * cellPx, (seg.cy2 + 0.5) * cellPx);
+            ctx.closePath();
+            ctx.strokeStyle = rgbStr(pal.bolt, t * 0.35);
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+
+          // Live crackling lightning bolts jumping between core & its 3 orbiting nodes
+          if (hist.length > 0) {
+            const cur = hist[0];
+            const cx = (cur.cx + 0.5) * cellPx, cy = (cur.cy + 0.5) * cellPx;
+            const ax = (cur.ax + 0.5) * cellPx, ay = (cur.ay + 0.5) * cellPx;
+            const bx = (cur.bx + 0.5) * cellPx, by = (cur.by + 0.5) * cellPx;
+            const dx = (cur.cx2 + 0.5) * cellPx, dy = (cur.cy2 + 0.5) * cellPx;
+
+            const g = core.growth || 1.0;
+            const arcs = [
+              [cx, cy, ax, ay],
+              [cx, cy, bx, by],
+              [cx, cy, dx, dy],
+              [ax, ay, bx, by],
+              [bx, by, dx, dy]
+            ];
+            if (g > 1.35) arcs.push([ax, ay, dx, dy]);
+
+            const boltDepth = g > 1.5 ? 3 : 2;
+            const boltJitter = (5.5 + bCfg.jitter) * (0.85 + g * 0.25);
+            const widthBoost = 0.85 + g * 0.25;
+
+            for (let k = 0; k < arcs.length; k++) {
+              const a = arcs[k];
+              const pts = buildBoltPath(a[0], a[1], a[2], a[3], boltDepth, boltJitter, flickerTick * 13.7 + c * 97 + k * 29, bCfg.chaos);
+              strokeBolt(pts, pal.boltGlow, pal.bolt, pal.boltCore, (k < 3 ? 0.8 : 0.55) * widthBoost, 0.95);
+            }
+
+            // Glowing Arc Nucleus (grows brighter & larger with time)
+            const nucR = cellPx * 4.0 * (0.82 + g * 0.34);
+            const grad = ctx.createRadialGradient(cx, cy, 1, cx, cy, nucR);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.35, rgbStr(pal.bolt, 0.92));
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, nucR, 0, TAU);
+            ctx.fill();
+          }
+        }
+
+        // 7. Edge Sparks — Dramatic Flash-In & Crackling Ball-Lightning Patrols!
+        for (let s = 0; s < sparks.length; s++) {
+          const sp = sparks[s];
+          if (sp.spawnDelay > 0) continue;
+
+          const sxp = (sp.x + 0.5) * cellPx;
+          const syp = (sp.y + 0.5) * cellPx;
+          const rad = Math.max(7, cellPx * 1.9);
+
+          // Phase 1: Converging electric charge telegraph before materializing
+          if (sp.spawnCharge > 0) {
+            const prog = 1 - sp.spawnCharge / (sp.spawnChargeMax || 0.62); // 0 -> 1
+            const ringR = rad * (4.2 - prog * 3.4);
+
+            // Shrinking high-voltage charge ring
+            ctx.beginPath();
+            ctx.arc(sxp, syp, Math.max(2, ringR), 0, TAU);
+            ctx.strokeStyle = rgbStr(pal.spark, 0.25 + prog * 0.7);
+            ctx.lineWidth = 1.5 + prog * 2.2;
+            ctx.stroke();
+
+            // Converging mini lightning tendrils pulling energy inward
+            for (let k = 0; k < 4; k++) {
+              const ang = (k / 4) * TAU + prog * 5 + s;
+              const ox = sxp + Math.cos(ang) * ringR;
+              const oy = syp + Math.sin(ang) * ringR;
+              const cPts = buildBoltPath(ox, oy, sxp, syp, 1, 4.5, flickerTick * 19 + s * 31 + k * 11, 0.8);
+              strokeBolt(cPts, pal.spark, pal.spark, [255, 255, 255], 0.35 + prog * 0.25, 0.35 + prog * 0.65);
+            }
+
+            // Brightening white-hot ignition core
+            ctx.beginPath();
+            ctx.arc(sxp, syp, 2 + prog * 5.5, 0, TAU);
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.35 + prog * 0.65})`;
+            ctx.fill();
+            continue;
+          }
+
+          // Phase 2: Expanding flash-burst shockwave right after spawning!
+          if (sp.spawnFlash > 0.01) {
+            const f = sp.spawnFlash;
+            const shockR = rad * (1.5 + (1 - f) * 4.5);
+            ctx.beginPath();
+            ctx.arc(sxp, syp, shockR, 0, TAU);
+            ctx.strokeStyle = `rgba(255, 255, 255, ${f * 0.9})`;
+            ctx.lineWidth = 2.5 * f + 0.8;
+            ctx.stroke();
+
+            const fGrad = ctx.createRadialGradient(sxp, syp, 1, sxp, syp, rad * (2.6 + f * 2.4));
+            fGrad.addColorStop(0, `rgba(255, 255, 255, ${f})`);
+            fGrad.addColorStop(0.35, rgbStr(pal.spark, f * 0.85));
+            fGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = fGrad;
+            ctx.beginPath();
+            ctx.arc(sxp, syp, rad * (2.6 + f * 2.4), 0, TAU);
+            ctx.fill();
+          }
+
+          const sGrad = ctx.createRadialGradient(sxp, syp, 1, sxp, syp, rad * 1.9);
+          sGrad.addColorStop(0, '#ffffff');
+          sGrad.addColorStop(0.4, rgbStr(pal.spark, 0.85));
+          sGrad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = sGrad;
+          ctx.beginPath();
+          ctx.arc(sxp, syp, rad * 1.9, 0, TAU);
+          ctx.fill();
+
+          // 3 tiny crackling tendrils spinning off each spark
+          for (let k = 0; k < 3; k++) {
+            const ang = ambientTime * 10 + s * 2.1 + (k * TAU) / 3;
+            const len = rad * (0.9 + 0.45 * Math.abs(hashSigned(flickerTick * 5 + s * 13 + k)));
+            const tPts = buildBoltPath(sxp, syp, sxp + Math.cos(ang) * len, syp + Math.sin(ang) * len, 1, 3.2, flickerTick * 17 + s * 31 + k * 7, 0.7);
+            strokeBolt(tPts, pal.spark, pal.spark, [255, 255, 255], 0.42, 0.95);
+          }
+        }
+
+        // 8. Player Glider Orb & Smooth Comet Tail (ZYKLO / VOLTMAZE Signature!)
+        const blink = invulnTime > 0 && Math.floor(ambientTime * 16) % 2 === 0;
+        if (!blink) {
+          const isGold = player.drawing ? player.drawSlow : isSlowActive();
+          const orbRgb = isGold ? [255, 209, 102] : pal.orb;
+          const hist = player.orbHistory;
+
+          if (hist.length > 1) {
+            for (let i = 1; i < hist.length; i++) {
+              const t = i / hist.length;
+              ctx.beginPath();
+              ctx.moveTo((hist[i - 1].x + 0.5) * cellPx, (hist[i - 1].y + 0.5) * cellPx);
+              ctx.lineTo((hist[i].x + 0.5) * cellPx, (hist[i].y + 0.5) * cellPx);
+              ctx.strokeStyle = rgbStr(orbRgb, t * t * 0.72);
+              ctx.lineWidth = Math.max(1.5, t * cellPx * 1.8);
+              ctx.lineCap = 'round';
+              ctx.stroke();
+            }
+          }
+
+          const px = (player.x + 0.5) * cellPx;
+          const py = (player.y + 0.5) * cellPx;
+          const glowR = Math.max(14, cellPx * 2.8) + pulse * 3 + orbZap * 10;
+
+          const pGrad = ctx.createRadialGradient(px, py, 1, px, py, glowR);
+          pGrad.addColorStop(0, rgbStr(orbRgb, 0.95));
+          pGrad.addColorStop(0.45, rgbStr(orbRgb, 0.35));
+          pGrad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = pGrad;
+          ctx.beginPath();
+          ctx.arc(px, py, glowR, 0, TAU);
+          ctx.fill();
+
+          // Mini zap arcs on capture!
+          if (orbZap > 0.05) {
+            for (let k = 0; k < 3; k++) {
+              const ang = (k / 3) * TAU + ambientTime * 8;
+              const lenS = 14 + orbZap * 12;
+              const zPts = buildBoltPath(px, py, px + Math.cos(ang) * lenS, py + Math.sin(ang) * lenS, 2, 6, flickerTick * 13 + k * 23, 0.75);
+              strokeBolt(zPts, pal.boltGlow, orbRgb, [255, 255, 255], 0.45, orbZap);
+            }
+          }
+
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(5, cellPx * 1.15), 0, TAU);
+          ctx.fillStyle = rgbStr(orbRgb);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(2.6, cellPx * 0.6), 0, TAU);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+
+        // 9. Impact Lightning Forks & Sparks
+        for (let i = 0; i < impactBolts.length; i++) {
+          const b = impactBolts[i];
+          const a = Math.max(0, b.life / b.maxLife);
+          const pts = buildBoltPath(
+            (b.x0 + 0.5) * cellPx,
+            (b.y0 + 0.5) * cellPx,
+            (b.x1 + 0.5) * cellPx,
+            (b.y1 + 0.5) * cellPx,
+            3,
+            14,
+            b.seed + flickerTick * 7,
+            0.85
+          );
+          const bGlow = b.isSparkFlash ? pal.spark : pal.boltGlow;
+          const bBody = b.isSparkFlash ? pal.spark : pal.bolt;
+          strokeBolt(pts, bGlow, bBody, [255, 255, 255], b.isSparkFlash ? 0.6 : 0.85, a);
+        }
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc((p.x + 0.5) * cellPx, (p.y + 0.5) * cellPx, 2.5, 0, TAU);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 10. Floating Score Popups
+        ctx.textAlign = 'center';
+        for (let i = 0; i < popups.length; i++) {
+          const pop = popups[i];
+          const a = Math.min(1, pop.life / (pop.maxLife * 0.5));
+          ctx.globalAlpha = Math.max(0, a);
+          const x = (pop.x + 0.5) * cellPx;
+          const y = (pop.y + 0.5) * cellPx;
+          ctx.font = '900 17px ui-monospace, monospace';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(pop.text, x, y);
+          ctx.font = '700 11px ui-monospace, monospace';
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.sub, x, y + 14);
+        }
+        ctx.globalAlpha = 1;
+
+        // Electric flash overlay
+        if (flashAlpha > 0.008) {
+          ctx.fillStyle = `rgba(235, 248, 255, ${flashAlpha})`;
+          ctx.fillRect(0, 0, canvasSize, canvasSize);
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // Main Loop
+      // ============================================================
+      initVortexSparks();
+      selectDifficulty('normal');
+      initBoard();
+
+      let lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>FLUXPAIR — Endless High-Voltage Pair Matrix</title>
+<style>
+  :root {
+    --bg: #04060d;
+    --accent: #22b8ff;
+    --accent-bright: #a6ecff;
+    --accent-glow: rgba(34, 184, 255, 0.45);
+    --panel: rgba(8, 14, 28, 0.86);
+    --text: #eaf6ff;
+    --muted: #7c97b8;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    touch-action: none;
+  }
+  canvas#game {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  /* Skewed futuristic HUD */
+  #hud {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .hud-box {
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 14px var(--accent-glow), inset 0 0 10px rgba(255,255,255,0.04);
+    padding: 5px 12px;
+    transform: skewX(-12deg);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .hud-box > div { transform: skewX(12deg); }
+  .hud-label {
+    font-size: 9px;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .hud-val {
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    color: var(--text);
+    text-shadow: 0 0 10px var(--accent-glow);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .hud-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    color: var(--text);
+    padding: 7px 11px;
+    transform: skewX(-12deg);
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: 1.2px;
+    box-shadow: 0 0 12px var(--accent-glow);
+    transition: transform 0.12s, background 0.15s;
+  }
+  .hud-btn span { display: inline-block; transform: skewX(12deg); }
+  .hud-btn:active {
+    transform: skewX(-12deg) scale(0.94);
+    background: var(--accent);
+    color: #030710;
+  }
+  @media (max-width: 520px) {
+    #hud { left: 8px; right: 8px; gap: 5px; }
+    .hud-group { gap: 5px; }
+    .hud-box { padding: 4px 8px; }
+    .hud-label { font-size: 8px; letter-spacing: 1.2px; }
+    .hud-val { font-size: 15px; }
+    .hud-btn { padding: 6px 8px; font-size: 11px; letter-spacing: 0.8px; }
+  }
+
+  /* Energy Charge Bar */
+  #energy-wrap {
+    position: fixed;
+    top: 66px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 10;
+    opacity: 0;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+  #energy-wrap.active { opacity: 1; }
+  .energy-lbl {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1.8px;
+    color: var(--accent-bright);
+    text-shadow: 0 0 8px var(--accent-glow);
+  }
+  .energy-bar {
+    width: min(230px, 50vw);
+    height: 10px;
+    transform: skewX(-14deg);
+    background: rgba(6, 12, 24, 0.88);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow);
+    overflow: hidden;
+  }
+  #energy-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #ffffff);
+    transform-origin: left center;
+    transition: background 0.2s;
+  }
+  #energy-fill.low {
+    background: linear-gradient(90deg, #ff2a46, #ffe14d);
+  }
+  .combo-chip {
+    font-size: 11px;
+    font-weight: 950;
+    letter-spacing: 1.4px;
+    color: #ffe14d;
+    text-shadow: 0 0 10px rgba(255, 225, 77, 0.7);
+    min-width: 34px;
+  }
+
+  /* Overlays */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, rgba(6, 12, 26, 0.74) 0%, rgba(2, 4, 10, 0.93) 100%);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 20;
+    padding: 18px;
+    transition: opacity 0.22s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .card {
+    width: min(445px, 100%);
+    background: rgba(7, 12, 24, 0.92);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 36px var(--accent-glow), inset 0 0 24px rgba(255,255,255,0.03);
+    padding: 26px 22px 22px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, transparent 45%);
+    pointer-events: none;
+  }
+  .title {
+    font-size: clamp(32px, 8vw, 46px);
+    font-weight: 950;
+    letter-spacing: 4px;
+    font-style: italic;
+    color: #fff;
+    text-shadow: 0 0 14px var(--accent), 0 0 32px var(--accent);
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+    margin-bottom: 18px;
+    font-weight: 700;
+  }
+  .diff-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .diff-btn {
+    cursor: pointer;
+    background: rgba(12, 20, 38, 0.85);
+    border: 1.5px solid rgba(255,255,255,0.16);
+    color: #9cb4d0;
+    padding: 10px 6px;
+    transform: skewX(-10deg);
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    transition: all 0.16s ease;
+  }
+  .diff-btn span { display: block; transform: skewX(10deg); }
+  .diff-btn small {
+    display: block;
+    font-size: 9px;
+    font-weight: 600;
+    opacity: 0.78;
+    margin-top: 2px;
+    letter-spacing: 0.8px;
+  }
+  .diff-btn[data-diff="normal"].active {
+    border-color: #22b8ff;
+    color: #fff;
+    background: rgba(34, 184, 255, 0.22);
+    box-shadow: 0 0 18px rgba(34, 184, 255, 0.55);
+  }
+  .diff-btn[data-diff="fast"].active {
+    border-color: #ff2a46;
+    color: #fff;
+    background: rgba(255, 42, 70, 0.22);
+    box-shadow: 0 0 18px rgba(255, 42, 70, 0.55);
+  }
+  .diff-btn[data-diff="extreme"].active {
+    border-color: #b63dff;
+    color: #fff;
+    background: rgba(182, 61, 255, 0.24);
+    box-shadow: 0 0 18px rgba(182, 61, 255, 0.6);
+  }
+  .best-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 8px 14px;
+    margin-bottom: 18px;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .best-strip strong {
+    color: #fff;
+    font-size: 16px;
+    text-shadow: 0 0 10px var(--accent-glow);
+  }
+  .primary-btn {
+    width: 100%;
+    cursor: pointer;
+    background: var(--accent);
+    border: none;
+    color: #030712;
+    font-size: 18px;
+    font-weight: 950;
+    letter-spacing: 3px;
+    padding: 14px 20px;
+    transform: skewX(-10deg);
+    box-shadow: 0 0 24px var(--accent-glow);
+    transition: transform 0.12s, filter 0.15s;
+    text-transform: uppercase;
+  }
+  .primary-btn span { display: inline-block; transform: skewX(10deg); }
+  .primary-btn:hover { filter: brightness(1.12); }
+  .primary-btn:active { transform: skewX(-10deg) scale(0.97); }
+  .hint-grid {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    text-align: left;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .hint-item {
+    background: rgba(255,255,255,0.025);
+    border-left: 2px solid var(--accent);
+    padding: 6px 8px;
+  }
+  .hint-item b { color: var(--text); display: block; font-size: 10px; letter-spacing: 1px; margin-bottom: 1px; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 16px 0 18px;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 10px 6px;
+  }
+  .stat-box .lbl {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .stat-box .val {
+    font-size: 20px;
+    font-weight: 900;
+    color: #fff;
+    margin-top: 3px;
+    text-shadow: 0 0 10px var(--accent-glow);
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .sec-btn {
+    cursor: pointer;
+    background: transparent;
+    border: 1.5px solid var(--accent);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    padding: 13px 12px;
+    transform: skewX(-10deg);
+    text-transform: uppercase;
+  }
+  .sec-btn span { display: inline-block; transform: skewX(10deg); }
+  .sec-btn:active { background: rgba(255,255,255,0.1); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-group">
+    <div class="hud-box">
+      <div>
+        <div class="hud-label">SCORE</div>
+        <div class="hud-val" id="hud-score">0</div>
+      </div>
+    </div>
+    <div class="hud-box">
+      <div>
+        <div class="hud-label">PAIRS</div>
+        <div class="hud-val" id="hud-pairs">0</div>
+      </div>
+    </div>
+    <div class="hud-box">
+      <div>
+        <div class="hud-label">BEST</div>
+        <div class="hud-val" id="hud-best">0</div>
+      </div>
+    </div>
+  </div>
+  <div class="hud-group">
+    <button class="hud-btn" id="btn-mute"><span>SFX ON</span></button>
+    <button class="hud-btn" id="btn-menu-top"><span>MENU</span></button>
+  </div>
+</div>
+
+<div id="energy-wrap">
+  <div class="energy-lbl">CHARGE</div>
+  <div class="energy-bar"><div id="energy-fill"></div></div>
+  <div class="combo-chip" id="combo-chip">x1</div>
+</div>
+
+<!-- Start Menu -->
+<div class="overlay" id="menu-overlay">
+  <div class="card">
+    <div class="title">FLUXPAIR</div>
+    <div class="subtitle">ENDLESS ASYNC PAIR MATRIX</div>
+    <div class="diff-row">
+      <button class="diff-btn active" data-diff="normal"><span>NORMAL<small>BLUE · 4×4</small></span></button>
+      <button class="diff-btn" data-diff="fast"><span>FAST<small>RED · 4×5</small></span></button>
+      <button class="diff-btn" data-diff="extreme"><span>EXTREME<small>PURPLE · 4×6</small></span></button>
+    </div>
+    <div class="best-strip">
+      <span>HIGH SCORE (<span id="menu-diff-label">NORMAL</span>)</span>
+      <strong id="menu-best">0</strong>
+    </div>
+    <button class="primary-btn" id="btn-start"><span>BOOT MATRIX</span></button>
+    <div class="hint-grid">
+      <div class="hint-item"><b>ASYNC REFILL</b>Matched pairs vanish &amp; refill with mismatched singles — their partner arrives later!</div>
+      <div class="hint-item"><b>KEEP CHARGE</b>Match fast to build x8 Combo &amp; recharge the matrix before power hits zero</div>
+    </div>
+  </div>
+</div>
+
+<!-- Game Over Overlay -->
+<div class="overlay hidden" id="gameover-overlay">
+  <div class="card">
+    <div class="title" style="font-size:34px;">POWER DEPLETED</div>
+    <div class="subtitle" id="go-subtitle">MATRIX SHUTDOWN</div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="lbl">SCORE</div><div class="val" id="go-score">0</div></div>
+      <div class="stat-box"><div class="lbl">BEST</div><div class="val" id="go-best">0</div></div>
+      <div class="stat-box"><div class="lbl">PAIRS</div><div class="val" id="go-pairs">0</div></div>
+    </div>
+    <div class="btn-row">
+      <button class="primary-btn" id="btn-retry"><span>RETRY</span></button>
+      <button class="sec-btn" id="btn-menu"><span>MENU</span></button>
+    </div>
+  </div>
+</div>
+
+<script src="../sparkade-scores.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  const hudEl = document.getElementById('hud');
+  const hudScore = document.getElementById('hud-score');
+  const hudPairs = document.getElementById('hud-pairs');
+  const hudBest = document.getElementById('hud-best');
+  const energyWrap = document.getElementById('energy-wrap');
+  const energyFill = document.getElementById('energy-fill');
+  const comboChip = document.getElementById('combo-chip');
+
+  const menuOverlay = document.getElementById('menu-overlay');
+  const goOverlay = document.getElementById('gameover-overlay');
+  const menuBest = document.getElementById('menu-best');
+  const menuDiffLabel = document.getElementById('menu-diff-label');
+  const goScore = document.getElementById('go-score');
+  const goBest = document.getElementById('go-best');
+  const goPairs = document.getElementById('go-pairs');
+  const goSubtitle = document.getElementById('go-subtitle');
+  const btnMute = document.getElementById('btn-mute');
+  const btnMenuTop = document.getElementById('btn-menu-top');
+
+  const TAU = Math.PI * 2;
+  const STORAGE_KEY = 'voltpair_bests_v1';
+
+  const DIFFS = {
+    normal: {
+      name: 'NORMAL',
+      accent: '#22b8ff',
+      bright: '#a6ecff',
+      glow: 'rgba(34, 184, 255, 0.45)',
+      bgInner: '#091b36',
+      bgOuter: '#03060e',
+      cols: 4, rows: 4,
+      maxEnergy: 46,
+      drainBase: 1.0,
+      drainRamp: 0.025,
+      matchGain: 6.2,
+      missPenalty: 1.4,
+      jagged: 1.0,
+      boltRate: 12
+    },
+    fast: {
+      name: 'FAST',
+      accent: '#ff2a46',
+      bright: '#ffb0bc',
+      glow: 'rgba(255, 42, 70, 0.48)',
+      bgInner: '#270813',
+      bgOuter: '#080205',
+      cols: 4, rows: 5,
+      maxEnergy: 42,
+      drainBase: 1.25,
+      drainRamp: 0.032,
+      matchGain: 5.5,
+      missPenalty: 2.0,
+      jagged: 1.48,
+      boltRate: 18
+    },
+    extreme: {
+      name: 'EXTREME',
+      accent: '#b63dff',
+      bright: '#ecc2ff',
+      glow: 'rgba(182, 61, 255, 0.52)',
+      bgInner: '#1d0830',
+      bgOuter: '#06020b',
+      cols: 4, rows: 6,
+      maxEnergy: 40,
+      drainBase: 1.45,
+      drainRamp: 0.038,
+      matchGain: 5.0,
+      missPenalty: 2.4,
+      jagged: 1.95,
+      boltRate: 24
+    }
+  };
+
+  // 16 distinct high-contrast Neon Vector Symbols (instant visual recognition!)
+  const SYMBOLS = [
+    { id: 0,  name: 'BOLT',     col: '#ffe14d' },
+    { id: 1,  name: 'HEX',      col: '#00e5ff' },
+    { id: 2,  name: 'DIAMOND',  col: '#ff3bd4' },
+    { id: 3,  name: 'STAR',     col: '#38ff8c' },
+    { id: 4,  name: 'ATOM',     col: '#ff6b2b' },
+    { id: 5,  name: 'TRI',      col: '#59a6ff' },
+    { id: 6,  name: 'CROSS',    col: '#ff3658' },
+    { id: 7,  name: 'RING',     col: '#c06bff' },
+    { id: 8,  name: 'SHIELD',   col: '#26ffd4' },
+    { id: 9,  name: 'HOURGLASS',col: '#ffb800' },
+    { id: 10, name: 'EYE',      col: '#ff52a8' },
+    { id: 11, name: 'WAVE',     col: '#66d9ff' },
+    { id: 12, name: 'CROWN',    col: '#ffe680' },
+    { id: 13, name: 'VORTEX',   col: '#96ff47' },
+    { id: 14, name: 'PRISM',    col: '#ff7070' },
+    { id: 15, name: 'CORE',     col: '#a882ff' }
+  ];
+
+  // State
+  let currentDiffKey = 'normal';
+  let theme = DIFFS.normal;
+  let state = 'menu'; // menu, playing, gameover
+  let bestScores = { normal: 0, fast: 0, extreme: 0 };
+
+  let score = 0;
+  let pairsFound = 0;
+  let combo = 1;
+  let energy = 45;
+  let maxEnergy = 45;
+
+  // Grid & Cards
+  let cols = 4, rows = 4;
+  let cards = [];
+  // Delayed Async Pair Queue: tracks symbols currently appearing only ONCE on the board!
+  // Whenever 2 matched slots refill, we never drop an instant pair; instead we pair an older
+  // waiting single with a brand-new single (whose own partner arrives 1-3 matches later!).
+  let waitingSingles = [];
+  let selected = []; // indices of currently face-up cards (max 2)
+  let resolveTimer = 0;
+  let resolveType = ''; // 'match' | 'miss'
+  let resolvePair = [];
+
+  // Layout
+  let width = 1, height = 1, dpr = 1;
+  let gridX = 0, gridY = 0, cardW = 60, cardH = 60, gap = 10;
+  let lastHudBottom = 0;
+  let hoverIdx = -1;
+
+  // FX
+  let sparks = [];
+  let bolts = [];
+  let popups = [];
+  let motes = [];
+  let shake = 0;
+  let flashAlpha = 0;
+  let flashColor = '#ffffff';
+  let globalTime = 0;
+  let boltSeedTick = 0;
+
+  for (let i = 0; i < 26; i++) {
+    motes.push({
+      x: Math.random(), y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.018,
+      vy: -0.006 - Math.random() * 0.016,
+      r: 0.9 + Math.random() * 1.9,
+      phase: Math.random() * TAU
+    });
+  }
+
+  // Audio
+  let audioCtx = null;
+  let muted = (() => { try { return localStorage.getItem('voltarcade_muted_v1') === '1'; } catch (_) { return false; } })();
+
+  function loadBest() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) bestScores = { ...bestScores, ...JSON.parse(raw) };
+    } catch (_) {}
+  }
+  function saveBest() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bestScores)); } catch (_) {}
+  }
+
+  function ensureAudio() {
+    if (muted) return;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+
+  function playTone(f1, f2, dur, type = 'triangle', vol = 0.08) {
+    if (muted || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f1, now);
+    if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + dur + 0.01);
+  }
+
+  function playFlipSound(second) {
+    playTone(second ? 560 : 420, second ? 760 : 540, 0.075, 'triangle', 0.075);
+  }
+  function playMatchSound(cMult) {
+    const base = 360 + Math.min(7, cMult - 1) * 65;
+    playTone(base, base * 1.5, 0.16, 'triangle', 0.1);
+    setTimeout(() => playTone(base * 1.5, base * 2.0, 0.16, 'sine', 0.085), 55);
+    playTone(900, 260, 0.07, 'square', 0.035);
+  }
+  function playMissSound() {
+    playTone(210, 125, 0.18, 'sawtooth', 0.075);
+  }
+  function playSpawnZap(pitch = 1.0) {
+    playTone(540 * pitch, 1040 * pitch, 0.09, 'triangle', 0.065);
+    playTone(860 * pitch, 320 * pitch, 0.06, 'square', 0.032);
+  }
+
+  function applyTheme(key) {
+    currentDiffKey = key;
+    theme = DIFFS[key];
+    document.documentElement.style.setProperty('--accent', theme.accent);
+    document.documentElement.style.setProperty('--accent-bright', theme.bright);
+    document.documentElement.style.setProperty('--accent-glow', theme.glow);
+    menuDiffLabel.textContent = theme.name;
+    menuBest.textContent = bestScores[key].toLocaleString();
+    hudBest.textContent = bestScores[key].toLocaleString();
+    document.querySelectorAll('.diff-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.diff === key);
+    });
+  }
+
+  function updateHud() {
+    hudScore.textContent = score.toLocaleString();
+    hudPairs.textContent = pairsFound;
+    hudBest.textContent = bestScores[currentDiffKey].toLocaleString();
+    comboChip.textContent = 'x' + combo;
+    const curBottom = Math.ceil(hudEl.getBoundingClientRect().bottom);
+    if (Math.abs(curBottom - lastHudBottom) > 2) resize();
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const hudRect = hudEl.getBoundingClientRect();
+    const hudBottom = Math.max(54, Math.ceil(hudRect.bottom));
+    lastHudBottom = hudBottom;
+    energyWrap.style.top = (hudBottom + 8) + 'px';
+
+    // Choose orientation-friendly grid dims (e.g. 4x5 in portrait, 5x4 in landscape)
+    const landscape = width > height * 1.12;
+    cols = landscape ? theme.rows : theme.cols;
+    rows = landscape ? theme.cols : theme.rows;
+
+    const topPad = hudBottom + 38;
+    const bottomPad = 18;
+    const sidePad = 14;
+    const availW = Math.max(180, width - sidePad * 2);
+    const availH = Math.max(180, height - topPad - bottomPad);
+
+    gap = Math.max(7, Math.min(13, Math.floor(Math.min(availW, availH) * 0.022)));
+    const maxW = Math.floor((availW - gap * (cols - 1)) / cols);
+    const maxH = Math.floor((availH - gap * (rows - 1)) / rows);
+    const size = Math.min(maxW, maxH, 104);
+    cardW = size;
+    cardH = size;
+
+    const totalW = cols * cardW + (cols - 1) * gap;
+    const totalH = rows * cardH + (rows - 1) * gap;
+    gridX = Math.floor((width - totalW) * 0.5);
+    gridY = Math.floor(topPad + (availH - totalH) * 0.5);
+  }
+
+  function cardRect(idx) {
+    const c = idx % cols;
+    const r = Math.floor(idx / cols);
+    const x = gridX + c * (cardW + gap);
+    const y = gridY + r * (cardH + gap);
+    return { x, y, w: cardW, h: cardH, cx: x + cardW * 0.5, cy: y + cardH * 0.5 };
+  }
+
+  // Helper: pick a random symbol NOT currently active or queued on the board
+  function pickFreshSymbol(excludeList = []) {
+    const counts = new Array(SYMBOLS.length).fill(0);
+    for (const card of cards) {
+      if (!card) continue;
+      const s = card.phase === 'empty' ? card.pendingSym : card.sym;
+      if (s >= 0) counts[s]++;
+    }
+    const candidates = [];
+    for (let s = 0; s < SYMBOLS.length; s++) {
+      if (excludeList.includes(s)) continue;
+      if (counts[s] === 0) candidates.push(s);
+    }
+    if (candidates.length > 0) {
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+    const fallback = [];
+    for (let s = 0; s < SYMBOLS.length; s++) {
+      if (!excludeList.includes(s) && counts[s] < 2) fallback.push(s);
+    }
+    if (fallback.length > 0) return fallback[Math.floor(Math.random() * fallback.length)];
+    return Math.floor(Math.random() * SYMBOLS.length);
+  }
+
+  function initBoard() {
+    const total = theme.cols * theme.rows;
+    const pairCount = total / 2;
+    const symPool = SYMBOLS.map(s => s.id);
+    for (let i = symPool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [symPool[i], symPool[j]] = [symPool[j], symPool[i]];
+    }
+
+    const deck = [];
+    for (let i = 0; i < pairCount; i++) {
+      const s = symPool[i % symPool.length];
+      deck.push(s, s);
+    }
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+
+    waitingSingles = [];
+    cards = deck.map((sym, i) => ({
+      sym,
+      pendingSym: -1,
+      phase: 'spawning',   // 'ready' | 'vanishing' | 'empty' | 'spawning'
+      phaseProg: 0,
+      spawnDelay: 0,
+      flip: 0,             // 0 = face down, 1 = face up
+      targetFlip: 0,
+      spawnFlash: 0.75,
+      matchGlow: 0,
+      missShake: 0
+    }));
+  }
+
+  // CORE MECHANIC: Async Staggered Delayed Pair Replenishment!
+  // 1. Matched cards implode away into empty sockets (never refilling immediately!).
+  // 2. The 2 slots receive DIFFERENT symbols (never an instant pair!) AND staggered spawn delays
+  //    (slot 1 arrives after ~0.8-1.4s, slot 2 arrives noticeably later after ~1.8-2.9s) with a
+  //    pre-charge plasma ring + lightning pop-in materialization animation!
+  function scheduleRefillForMatchedSlots(idxA, idxB, justMatchedSym) {
+    const onBoardCount = (s) => cards.reduce((acc, c, i) => {
+      if (i === idxA || i === idxB || !c) return acc;
+      const cs = c.phase === 'empty' ? c.pendingSym : c.sym;
+      return cs === s ? acc + 1 : acc;
+    }, 0);
+    waitingSingles = waitingSingles.filter(s => onBoardCount(s) === 1);
+
+    let symA, symB;
+    const maxSingles = Math.min(4, Math.floor((cards.length / 2) - 3));
+
+    if (waitingSingles.length === 0) {
+      symA = pickFreshSymbol([justMatchedSym]);
+      symB = pickFreshSymbol([justMatchedSym, symA]);
+      waitingSingles.push(symA, symB);
+    } else if (waitingSingles.length >= maxSingles) {
+      symA = waitingSingles.shift();
+      symB = waitingSingles.shift();
+    } else {
+      symA = waitingSingles.shift();
+      symB = pickFreshSymbol([justMatchedSym, symA, ...waitingSingles]);
+      waitingSingles.push(symB);
+    }
+
+    // Randomize both which slot gets which symbol AND which slot respawns earlier vs later!
+    if (Math.random() < 0.5) [symA, symB] = [symB, symA];
+    const delayEarly = 0.85 + Math.random() * 0.55;
+    const delayLate  = delayEarly + 0.95 + Math.random() * 0.95;
+    const [dA, dB] = Math.random() < 0.5 ? [delayEarly, delayLate] : [delayLate, delayEarly];
+
+    for (const [slot, sym, delay] of [[idxA, symA, dA], [idxB, symB, dB]]) {
+      const c = cards[slot];
+      c.phase = 'vanishing';
+      c.phaseProg = 0;
+      c.pendingSym = sym;
+      c.spawnDelay = delay;
+      c.matchGlow = 1.0;
+    }
+  }
+
+  function spawnSparks(wx, wy, color, count = 16, speed = 175) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * TAU;
+      const s = speed * (0.28 + Math.random() * 0.85);
+      sparks.push({
+        x: wx, y: wy,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        life: 0.24 + Math.random() * 0.34, maxLife: 0.58,
+        color, size: 1.5 + Math.random() * 2.4
+      });
+    }
+  }
+
+  function spawnArcBolt(x1, y1, x2, y2, color, life = 0.34, jag = 16) {
+    bolts.push({ x1, y1, x2, y2, color, life, maxLife: life, jag });
+  }
+
+  function spawnPopup(wx, wy, text, color = '#ffffff') {
+    popups.push({ x: wx, y: wy, text, color, life: 0.95, maxLife: 0.95 });
+  }
+
+  function startGame() {
+    ensureAudio();
+    score = 0;
+    pairsFound = 0;
+    combo = 1;
+    maxEnergy = theme.maxEnergy;
+    energy = maxEnergy;
+    selected = [];
+    resolveTimer = 0;
+    resolveType = '';
+    resolvePair = [];
+    sparks = [];
+    bolts = [];
+    popups = [];
+    initBoard();
+    resize();
+    updateHud();
+    energyWrap.classList.add('active');
+    menuOverlay.classList.add('hidden');
+    goOverlay.classList.add('hidden');
+    state = 'playing';
+    playTone(260, 680, 0.2, 'triangle', 0.09);
+  }
+
+  function handleCardClick(idx) {
+    if (state !== 'playing') return;
+    if (idx < 0 || idx >= cards.length) return;
+
+    // If a miss is still showing and user clicks immediately, fast-close the missed pair so gameplay feels ultra snappy!
+    if (resolveTimer > 0 && resolveType === 'miss') {
+      for (const i of resolvePair) {
+        if (cards[i]) cards[i].targetFlip = 0;
+      }
+      resolveTimer = 0;
+      resolveType = '';
+      resolvePair = [];
+      selected = [];
+    }
+    if (resolveTimer > 0 && resolveType === 'match') return;
+
+    const card = cards[idx];
+    if (!card || card.phase !== 'ready' || card.targetFlip === 1 || selected.includes(idx)) return;
+
+    ensureAudio();
+    card.targetFlip = 1;
+    selected.push(idx);
+    playFlipSound(selected.length === 2);
+
+    const r = cardRect(idx);
+    spawnSparks(r.cx, r.cy, SYMBOLS[card.sym].col, 7, 100);
+
+    if (selected.length === 2) {
+      const [iA, iB] = selected;
+      const cA = cards[iA], cB = cards[iB];
+      const rA = cardRect(iA), rB = cardRect(iB);
+
+      if (cA.sym === cB.sym) {
+        // MATCH!
+        pairsFound++;
+        const pts = 150 * combo;
+        score += pts;
+        if (score > bestScores[currentDiffKey]) {
+          bestScores[currentDiffKey] = score;
+          saveBest();
+        }
+        combo = Math.min(8, combo + 1);
+        energy = Math.min(maxEnergy, energy + theme.matchGain);
+
+        cA.matchGlow = 1.0;
+        cB.matchGlow = 1.0;
+        const symCol = SYMBOLS[cA.sym].col;
+        spawnArcBolt(rA.cx, rA.cy, rB.cx, rB.cy, symCol, 0.42, 14 * theme.jagged);
+        spawnArcBolt(rA.cx, rA.cy, rB.cx, rB.cy, '#ffffff', 0.34, 9 * theme.jagged);
+        spawnSparks(rA.cx, rA.cy, symCol, 18, 190);
+        spawnSparks(rB.cx, rB.cy, symCol, 18, 190);
+        spawnPopup((rA.cx + rB.cx) * 0.5, (rA.cy + rB.cy) * 0.5 - 8, '+' + pts + (combo > 2 ? ' x' + (combo - 1) : ''), '#ffe14d');
+
+        shake = 6.5;
+        flashAlpha = 0.16;
+        flashColor = symCol;
+        playMatchSound(combo - 1);
+        updateHud();
+
+        resolveType = 'match';
+        resolvePair = [iA, iB];
+        resolveTimer = 0.42;
+      } else {
+        // MISMATCH
+        combo = 1;
+        energy = Math.max(0.2, energy - theme.missPenalty);
+        cA.missShake = 1.0;
+        cB.missShake = 1.0;
+        playMissSound();
+        updateHud();
+
+        resolveType = 'miss';
+        resolvePair = [iA, iB];
+        resolveTimer = 0.62;
+      }
+    }
+  }
+
+  // Organic fractal lightning builder (60 FPS, zero shadowBlur)
+  function buildBoltPath(x1, y1, x2, y2, jag, steps = 4, seed = 0) {
+    const pts = [{ x: x1, y: y1 }];
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const env = Math.sin(t * Math.PI);
+      const r = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+      const n = (r - Math.floor(r)) * 2 - 1;
+      pts.push({ x: x1 + dx * t + nx * n * jag * env, y: y1 + dy * t + ny * n * jag * env });
+    }
+    pts.push({ x: x2, y: y2 });
+    return pts;
+  }
+
+  function strokeBolt(pts, color, coreColor, widthCore = 1.4, alpha = 1) {
+    if (pts.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const trace = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    };
+    ctx.globalAlpha = 0.24 * alpha; ctx.strokeStyle = color; ctx.lineWidth = widthCore * 4.2; trace();
+    ctx.globalAlpha = 0.66 * alpha; ctx.strokeStyle = color; ctx.lineWidth = widthCore * 2.0; trace();
+    ctx.globalAlpha = 0.96 * alpha; ctx.strokeStyle = coreColor; ctx.lineWidth = widthCore; trace();
+    ctx.restore();
+  }
+
+  // Draw crisp custom neon vector emblem for each symbol ID
+  function drawSymbol(symId, cx, cy, r) {
+    const sym = SYMBOLS[symId];
+    const col = sym.col;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const drawShape = () => {
+      ctx.beginPath();
+      switch (symId) {
+        case 0: // BOLT
+          ctx.moveTo(r * 0.18, -r * 0.85); ctx.lineTo(-r * 0.45, r * 0.05); ctx.lineTo(r * 0.08, r * 0.05);
+          ctx.lineTo(-r * 0.18, r * 0.85); ctx.lineTo(r * 0.48, -r * 0.08); ctx.lineTo(-r * 0.05, -r * 0.08);
+          ctx.closePath(); break;
+        case 1: // HEX
+          for (let i = 0; i < 6; i++) {
+            const a = -Math.PI / 2 + (i * TAU) / 6;
+            i === 0 ? ctx.moveTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78) : ctx.lineTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78);
+          }
+          ctx.closePath(); break;
+        case 2: // DIAMOND
+          ctx.moveTo(0, -r * 0.82); ctx.lineTo(r * 0.68, 0); ctx.lineTo(0, r * 0.82); ctx.lineTo(-r * 0.68, 0); ctx.closePath(); break;
+        case 3: // STAR (4-point)
+          for (let i = 0; i < 8; i++) {
+            const a = (i * TAU) / 8 - Math.PI / 2;
+            const rr = i % 2 === 0 ? r * 0.84 : r * 0.32;
+            i === 0 ? ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          }
+          ctx.closePath(); break;
+        case 4: // ATOM
+          ctx.ellipse(0, 0, r * 0.82, r * 0.34, Math.PI / 4, 0, TAU);
+          ctx.moveTo(r * 0.58, -r * 0.58);
+          ctx.ellipse(0, 0, r * 0.82, r * 0.34, -Math.PI / 4, 0, TAU); break;
+        case 5: // TRIANGLE
+          ctx.moveTo(0, -r * 0.78); ctx.lineTo(r * 0.76, r * 0.62); ctx.lineTo(-r * 0.76, r * 0.62); ctx.closePath(); break;
+        case 6: // CROSS / X-TARGET
+          ctx.moveTo(-r * 0.65, -r * 0.65); ctx.lineTo(r * 0.65, r * 0.65);
+          ctx.moveTo(r * 0.65, -r * 0.65); ctx.lineTo(-r * 0.65, r * 0.65); break;
+        case 7: // DOUBLE RING
+          ctx.arc(0, 0, r * 0.75, 0, TAU);
+          ctx.moveTo(r * 0.36, 0); ctx.arc(0, 0, r * 0.36, 0, TAU); break;
+        case 8: // SHIELD
+          ctx.moveTo(0, -r * 0.8); ctx.lineTo(r * 0.68, -r * 0.45); ctx.lineTo(r * 0.52, r * 0.35);
+          ctx.lineTo(0, r * 0.84); ctx.lineTo(-r * 0.52, r * 0.35); ctx.lineTo(-r * 0.68, -r * 0.45); ctx.closePath(); break;
+        case 9: // HOURGLASS
+          ctx.moveTo(-r * 0.62, -r * 0.72); ctx.lineTo(r * 0.62, -r * 0.72);
+          ctx.lineTo(-r * 0.62, r * 0.72); ctx.lineTo(r * 0.62, r * 0.72); ctx.closePath(); break;
+        case 10: // EYE
+          ctx.moveTo(-r * 0.82, 0); ctx.quadraticCurveTo(0, -r * 0.72, r * 0.82, 0);
+          ctx.quadraticCurveTo(0, r * 0.72, -r * 0.82, 0);
+          ctx.moveTo(r * 0.28, 0); ctx.arc(0, 0, r * 0.28, 0, TAU); break;
+        case 11: // WAVE
+          ctx.moveTo(-r * 0.78, 0); ctx.lineTo(-r * 0.42, -r * 0.52); ctx.lineTo(-r * 0.08, r * 0.52);
+          ctx.lineTo(r * 0.26, -r * 0.52); ctx.lineTo(r * 0.6, r * 0.52); ctx.lineTo(r * 0.82, 0); break;
+        case 12: // CROWN
+          ctx.moveTo(-r * 0.72, r * 0.52); ctx.lineTo(-r * 0.72, -r * 0.42); ctx.lineTo(-r * 0.26, r * 0.05);
+          ctx.lineTo(0, -r * 0.66); ctx.lineTo(r * 0.26, r * 0.05); ctx.lineTo(r * 0.72, -r * 0.42);
+          ctx.lineTo(r * 0.72, r * 0.52); ctx.closePath(); break;
+        case 13: // VORTEX / SPIRAL ARCS
+          ctx.arc(0, 0, r * 0.72, 0, Math.PI * 1.35);
+          ctx.moveTo(-r * 0.4, 0); ctx.arc(0, 0, r * 0.4, Math.PI, Math.PI * 2.35); break;
+        case 14: // PRISM (Inverted Tri + Midbar)
+          ctx.moveTo(-r * 0.72, -r * 0.62); ctx.lineTo(r * 0.72, -r * 0.62); ctx.lineTo(0, r * 0.78); ctx.closePath();
+          ctx.moveTo(-r * 0.42, 0); ctx.lineTo(r * 0.42, 0); break;
+        default: // CORE (Square + Dot)
+          ctx.rect(-r * 0.62, -r * 0.62, r * 1.24, r * 1.24); break;
+      }
+    };
+
+    // Soft glow fill + 3-layer neon stroke
+    ctx.globalAlpha = 0.16; ctx.fillStyle = col; drawShape(); ctx.fill();
+    ctx.globalAlpha = 0.28; ctx.strokeStyle = col; ctx.lineWidth = Math.max(5, r * 0.34); drawShape(); ctx.stroke();
+    ctx.globalAlpha = 0.92; ctx.strokeStyle = col; ctx.lineWidth = Math.max(2.4, r * 0.14); drawShape(); ctx.stroke();
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.1, r * 0.06); drawShape(); ctx.stroke();
+
+    if (symId === 4 || symId === 15) {
+      ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.18, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    // 1. Dynamic breathing storm background
+    const bgGrad = ctx.createRadialGradient(
+      width * 0.5 + Math.sin(globalTime * 0.55) * 30,
+      height * 0.5 + Math.cos(globalTime * 0.45) * 24,
+      20,
+      width * 0.5, height * 0.5, Math.max(width, height) * 0.76
+    );
+    bgGrad.addColorStop(0, theme.bgInner);
+    bgGrad.addColorStop(1, theme.bgOuter);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle floating plasma motes
+    for (const m of motes) {
+      const tw = 0.3 + 0.7 * Math.abs(Math.sin(globalTime * 2.0 + m.phase));
+      ctx.globalAlpha = tw * 0.3;
+      ctx.fillStyle = theme.bright;
+      ctx.beginPath(); ctx.arc(m.x * width, m.y * height, m.r, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.save();
+    if (shake > 0.2) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+
+    // 2. Render Matrix Cards (empty sockets + pre-charge ring + pop-in spawn animation + 3D flip + lightning borders!)
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      const r = cardRect(i);
+      const hw = r.w * 0.5;
+      const hh = r.h * 0.5;
+
+      // Empty socket waiting for delayed staggered respawn
+      if (card.phase === 'empty') {
+        ctx.save();
+        ctx.translate(r.cx, r.cy);
+        ctx.fillStyle = 'rgba(3, 6, 15, 0.55)';
+        ctx.fillRect(-hw + 3, -hh + 3, r.w - 6, r.h - 6);
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = theme.accent;
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(-hw + 3, -hh + 3, r.w - 6, r.h - 6);
+        ctx.setLineDash([]);
+
+        // Pre-charge plasma convergence animation right before tile materializes (last 0.45s!)
+        if (card.spawnDelay < 0.45) {
+          const charge = 1 - Math.max(0, card.spawnDelay / 0.45);
+          const ringR = Math.max(4, hw * 0.95 * (1 - charge * 0.65));
+          ctx.globalAlpha = 0.25 + charge * 0.7;
+          ctx.strokeStyle = theme.bright;
+          ctx.lineWidth = 1.5 + charge * 1.6;
+          ctx.beginPath(); ctx.arc(0, 0, ringR, 0, TAU); ctx.stroke();
+
+          // Tiny pre-charge sparks snapping inward from corners
+          if (charge > 0.35) {
+            const ang = globalTime * 9 + i;
+            const px = Math.cos(ang) * ringR, py = Math.sin(ang) * ringR;
+            strokeBolt(buildBoltPath(px, py, 0, 0, 2.5 * theme.jagged, 3, boltSeedTick + i * 7), theme.accent, '#ffffff', 0.9, charge);
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(0, 0, 2 + charge * 4, 0, TAU); ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
+
+      const sym = SYMBOLS[card.sym];
+      const faceUp = card.flip >= 0.5;
+      const flipScaleX = Math.max(0.05, Math.abs(card.flip - 0.5) * 2);
+
+      // Compute vanish implosion or pop-in overshoot scale!
+      let animScale = 1;
+      let animAlpha = 1;
+      if (card.phase === 'vanishing') {
+        const p = Math.min(1, card.phaseProg);
+        animScale = Math.max(0.05, 1 - p * p);
+        animAlpha = Math.max(0, 1 - p);
+      } else if (card.phase === 'spawning') {
+        const p = Math.min(1, card.phaseProg);
+        // Elastic ease-out overshoot (0.1 -> 1.12 -> 1.0)
+        animScale = p < 0.65
+          ? (0.1 + (p / 0.65) * 1.02)
+          : (1.12 - ((p - 0.65) / 0.35) * 0.12);
+        animAlpha = Math.min(1, p * 2.2);
+      }
+
+      const isHover = (state === 'playing' && card.phase === 'ready' && hoverIdx === i && card.targetFlip === 0);
+      const missOff = card.missShake > 0 ? Math.sin(card.missShake * 28) * 5 * card.missShake : 0;
+
+      ctx.save();
+      ctx.globalAlpha = animAlpha;
+      ctx.translate(r.cx + missOff, r.cy);
+      ctx.scale(flipScaleX * animScale, animScale);
+
+      // Card body fill
+      if (faceUp) {
+        ctx.fillStyle = 'rgba(7, 14, 30, 0.94)';
+        ctx.fillRect(-hw, -hh, r.w, r.h);
+        ctx.fillStyle = sym.col;
+        ctx.globalAlpha = 0.1 + card.matchGlow * 0.35;
+        ctx.fillRect(-hw + 2, -hh + 2, r.w - 4, r.h - 4);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = isHover ? 'rgba(14, 28, 56, 0.92)' : 'rgba(6, 12, 26, 0.88)';
+        ctx.fillRect(-hw, -hh, r.w, r.h);
+
+        // Diagonal subtle circuit grid on card back
+        ctx.strokeStyle = theme.accent;
+        ctx.globalAlpha = isHover ? 0.24 : 0.1;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-hw + 6, -hh + 6); ctx.lineTo(hw - 6, hh - 6);
+        ctx.moveTo(hw - 6, -hh + 6); ctx.lineTo(-hw + 6, hh - 6);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // Center mini volt glyph on back
+        ctx.fillStyle = theme.accent;
+        ctx.globalAlpha = isHover ? 0.78 : 0.36;
+        ctx.beginPath();
+        ctx.moveTo(2, -9); ctx.lineTo(-6, 1); ctx.lineTo(1, 1);
+        ctx.lineTo(-2, 9); ctx.lineTo(6, -1); ctx.lineTo(-1, -1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Card border (crisp neon + live lightning edge when face-up, hovering, or newly spawned!)
+      const borderCol = faceUp ? sym.col : theme.accent;
+      ctx.strokeStyle = borderCol;
+      ctx.globalAlpha = faceUp ? 0.92 : (isHover ? 0.95 : 0.48);
+      ctx.lineWidth = faceUp || isHover ? 2 : 1.3;
+      ctx.strokeRect(-hw + 1, -hh + 1, r.w - 2, r.h - 2);
+      ctx.globalAlpha = 1;
+
+      if (faceUp || isHover || card.spawnFlash > 0.15) {
+        const bJag = (faceUp ? 2.4 : 1.7) * theme.jagged;
+        const bCol = card.spawnFlash > 0.25 ? '#ffffff' : borderCol;
+        const bAlpha = Math.max(card.spawnFlash, faceUp ? 0.85 : 0.6);
+        const sBase = boltSeedTick + i * 17;
+        strokeBolt(buildBoltPath(-hw + 1, -hh + 1, hw - 1, -hh + 1, bJag, 4, sBase + 1), bCol, '#ffffff', 0.9, bAlpha);
+        strokeBolt(buildBoltPath(hw - 1, hh - 1, -hw + 1, hh - 1, bJag, 4, sBase + 2), bCol, '#ffffff', 0.9, bAlpha);
+        if (faceUp || card.spawnFlash > 0.25) {
+          strokeBolt(buildBoltPath(hw - 1, -hh + 1, hw - 1, hh - 1, bJag, 4, sBase + 3), bCol, '#ffffff', 0.9, bAlpha);
+          strokeBolt(buildBoltPath(-hw + 1, hh - 1, -hw + 1, -hh + 1, bJag, 4, sBase + 4), bCol, '#ffffff', 0.9, bAlpha);
+        }
+      }
+
+      // Face-up Symbol Emblem
+      if (faceUp) {
+        drawSymbol(card.sym, 0, 0, Math.min(r.w, r.h) * 0.34);
+      }
+
+      // Spawn materialization flash overlay (signals newly replaced tiles!)
+      if (card.spawnFlash > 0.02) {
+        ctx.fillStyle = theme.bright;
+        ctx.globalAlpha = card.spawnFlash * 0.45;
+        ctx.fillRect(-hw, -hh, r.w, r.h);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
+    }
+
+    // 3. Chain-lightning match bolts between matched cards!
+    for (const b of bolts) {
+      const a = Math.max(0, b.life / b.maxLife);
+      strokeBolt(buildBoltPath(b.x1, b.y1, b.x2, b.y2, b.jag, 7, boltSeedTick + Math.floor(b.life * 40)), b.color, '#ffffff', 1.8, a);
+    }
+
+    // Sparks
+    for (const s of sparks) {
+      const a = Math.max(0, s.life / s.maxLife);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Score Popups
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const pop of popups) {
+      const a = Math.min(1, pop.life / pop.maxLife * 1.4);
+      ctx.globalAlpha = a;
+      ctx.font = '900 16px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#03060e';
+      ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore(); // end shake
+
+    if (flashAlpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = flashAlpha;
+      ctx.fillStyle = flashColor;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    globalTime += dt;
+    boltSeedTick = Math.floor(globalTime * theme.boltRate);
+
+    if (shake > 0) shake = Math.max(0, shake - dt * 28);
+    if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.9);
+
+    for (const m of motes) {
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
+      if (m.x < -0.02) m.x = 1.02; else if (m.x > 1.02) m.x = -0.02;
+    }
+
+    // Animate card phases (vanishing -> empty delay -> spawning pop-in -> ready), flips & flashes
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      if (card.phase === 'vanishing') {
+        card.phaseProg += dt * 4.6;
+        if (card.phaseProg >= 1) {
+          card.phase = 'empty';
+          card.phaseProg = 0;
+          card.flip = 0;
+          card.targetFlip = 0;
+          card.sym = -1;
+          const r = cardRect(i);
+          spawnSparks(r.cx, r.cy, theme.bright, 8, 110);
+        }
+        continue;
+      } else if (card.phase === 'empty') {
+        if (state === 'playing') {
+          card.spawnDelay -= dt;
+          if (card.spawnDelay <= 0) {
+            card.sym = card.pendingSym;
+            card.pendingSym = -1;
+            card.phase = 'spawning';
+            card.phaseProg = 0;
+            card.flip = 0;
+            card.targetFlip = 0;
+            card.spawnFlash = 1.0;
+            card.matchGlow = 0;
+            card.missShake = 0;
+            const r = cardRect(i);
+            spawnSparks(r.cx, r.cy, theme.bright, 14, 155);
+            playSpawnZap(0.92 + Math.random() * 0.28);
+          }
+        }
+        continue;
+      } else if (card.phase === 'spawning') {
+        card.phaseProg += dt * 3.1;
+        if (card.phaseProg >= 1) {
+          card.phase = 'ready';
+          card.phaseProg = 1;
+        }
+      }
+
+      if (card.flip !== card.targetFlip) {
+        const diff = card.targetFlip - card.flip;
+        const step = Math.sign(diff) * dt * 8.5;
+        card.flip = Math.abs(diff) <= Math.abs(step) ? card.targetFlip : card.flip + step;
+      }
+      if (card.spawnFlash > 0) card.spawnFlash = Math.max(0, card.spawnFlash - dt * 1.9);
+      if (card.matchGlow > 0) card.matchGlow = Math.max(0, card.matchGlow - dt * 2.2);
+      if (card.missShake > 0) card.missShake = Math.max(0, card.missShake - dt * 2.6);
+    }
+
+    // Update FX
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      s.vx *= 0.93; s.vy *= 0.93;
+      s.life -= dt;
+      if (s.life <= 0) sparks.splice(i, 1);
+    }
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      bolts[i].life -= dt;
+      if (bolts[i].life <= 0) bolts.splice(i, 1);
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+      popups[i].y -= dt * 34;
+      popups[i].life -= dt;
+      if (popups[i].life <= 0) popups.splice(i, 1);
+    }
+
+    if (state === 'playing') {
+      // Resolve pending match or miss
+      if (resolveTimer > 0) {
+        resolveTimer -= dt;
+        if (resolveTimer <= 0) {
+          const [iA, iB] = resolvePair;
+          if (resolveType === 'match') {
+            const matchedSym = cards[iA].sym;
+            scheduleRefillForMatchedSlots(iA, iB, matchedSym);
+          } else if (resolveType === 'miss') {
+            if (cards[iA]) cards[iA].targetFlip = 0;
+            if (cards[iB]) cards[iB].targetFlip = 0;
+          }
+          resolveType = '';
+          resolvePair = [];
+          selected = [];
+        }
+      }
+
+      // Energy drain (ramps up gently with pairsFound)
+      const drainRate = theme.drainBase + Math.min(1.6, pairsFound * theme.drainRamp);
+      energy = Math.max(0, energy - drainRate * dt);
+      const ratio = energy / maxEnergy;
+      energyFill.style.transform = 'scaleX(' + ratio + ')';
+      energyFill.classList.toggle('low', ratio < 0.28);
+
+      if (energy <= 0) {
+        state = 'gameover';
+        energyWrap.classList.remove('active');
+        flashAlpha = 0.45;
+        flashColor = '#ff2a46';
+        shake = 12;
+        playMissSound();
+        goScore.textContent = score.toLocaleString();
+        goBest.textContent = bestScores[currentDiffKey].toLocaleString();
+        goPairs.textContent = pairsFound;
+        goSubtitle.textContent = score >= bestScores[currentDiffKey] && score > 0
+          ? 'NEW HIGH SCORE · ' + theme.name
+          : 'MATRIX POWER DEPLETED · ' + theme.name;
+        goOverlay.classList.remove('hidden');
+        if (window.SparkadeScores) window.SparkadeScores.show({ game: 'fluxpair', score: score, mode: currentDiffKey, overlay: goOverlay });
+      }
+    }
+
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  function hitTestCard(clientX, clientY) {
+    for (let i = 0; i < cards.length; i++) {
+      const r = cardRect(i);
+      if (clientX >= r.x && clientX <= r.x + r.w && clientY >= r.y && clientY <= r.y + r.h) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (state !== 'playing') return;
+    const idx = hitTestCard(e.clientX, e.clientY);
+    if (idx !== -1) handleCardClick(idx);
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (state !== 'playing') { hoverIdx = -1; return; }
+    hoverIdx = hitTestCard(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('pointerleave', () => { hoverIdx = -1; });
+
+  window.addEventListener('keydown', e => {
+    if (state === 'menu' || state === 'gameover') {
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); startGame(); }
+    }
+  });
+
+  document.querySelectorAll('.diff-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      ensureAudio();
+      applyTheme(b.dataset.diff);
+      initBoard();
+      resize();
+      playFlipSound(false);
+    });
+  });
+
+  document.getElementById('btn-start').addEventListener('click', startGame);
+  document.getElementById('btn-retry').addEventListener('click', startGame);
+
+  function goToMenu() {
+    state = 'menu';
+    energyWrap.classList.remove('active');
+    goOverlay.classList.add('hidden');
+    applyTheme(currentDiffKey);
+    menuOverlay.classList.remove('hidden');
+  }
+  document.getElementById('btn-menu').addEventListener('click', goToMenu);
+  btnMenuTop.addEventListener('click', goToMenu);
+
+  btnMute.querySelector('span').textContent = muted ? 'SFX OFF' : 'SFX ON';
+    btnMute.addEventListener('click', () => {
+    muted = !muted;
+      try { localStorage.setItem('voltarcade_muted_v1', muted ? '1' : '0'); } catch (_) {}
+    btnMute.querySelector('span').textContent = muted ? 'SFX OFF' : 'SFX ON';
+    if (!muted) ensureAudio();
+  });
+
+  window.addEventListener('resize', resize);
+
+  // Init
+  loadBest();
+  applyTheme('normal');
+  initBoard();
+  updateHud();
+  resize();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

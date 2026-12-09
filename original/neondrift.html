@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>NEONDRIFT — 3D High-Voltage Roller</title>
+<style>
+  :root {
+    --bg: #03060e;
+    --accent: #22b8ff;
+    --accent-bright: #a6ecff;
+    --accent-glow: rgba(34, 184, 255, 0.45);
+    --panel: rgba(8, 14, 28, 0.84);
+    --text: #eaf6ff;
+    --muted: #7c97b8;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    touch-action: none;
+  }
+  canvas#game {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* Skewed futuristic HUD */
+  #hud {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .hud-box {
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 14px var(--accent-glow), inset 0 0 10px rgba(255,255,255,0.04);
+    padding: 5px 12px;
+    transform: skewX(-12deg);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .hud-box > div { transform: skewX(12deg); }
+  .hud-label {
+    font-size: 9px;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .hud-val {
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    color: var(--text);
+    text-shadow: 0 0 10px var(--accent-glow);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .hud-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    color: var(--text);
+    padding: 7px 11px;
+    transform: skewX(-12deg);
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: 1.2px;
+    box-shadow: 0 0 12px var(--accent-glow);
+    transition: transform 0.12s, background 0.15s;
+  }
+  .hud-btn span { display: inline-block; transform: skewX(12deg); }
+  .hud-btn:active {
+    transform: skewX(-12deg) scale(0.94);
+    background: var(--accent);
+    color: #030710;
+  }
+  @media (max-width: 520px) {
+    #hud { left: 8px; right: 8px; gap: 5px; }
+    .hud-group { gap: 5px; }
+    .hud-box { padding: 4px 8px; }
+    .hud-label { font-size: 8px; letter-spacing: 1.2px; }
+    .hud-val { font-size: 15px; }
+    .hud-btn { padding: 6px 8px; font-size: 11px; letter-spacing: 0.8px; }
+  }
+
+  /* Subtle split-touch hint on start */
+  #touch-hint {
+    position: fixed;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%) skewX(-12deg);
+    background: rgba(6, 12, 26, 0.72);
+    border: 1px solid var(--accent);
+    padding: 6px 18px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--accent-bright);
+    pointer-events: none;
+    z-index: 9;
+    opacity: 0;
+    transition: opacity 0.35s;
+    white-space: nowrap;
+  }
+  #touch-hint.visible { opacity: 0.9; }
+  #touch-hint span { display: inline-block; transform: skewX(12deg); }
+
+  /* Overlays */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, rgba(6, 12, 26, 0.72) 0%, rgba(2, 4, 10, 0.92) 100%);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 20;
+    padding: 18px;
+    transition: opacity 0.22s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .card {
+    width: min(440px, 100%);
+    background: rgba(7, 12, 24, 0.92);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 36px var(--accent-glow), inset 0 0 24px rgba(255,255,255,0.03);
+    padding: 26px 22px 22px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, transparent 45%);
+    pointer-events: none;
+  }
+  .title {
+    font-size: clamp(32px, 8vw, 46px);
+    font-weight: 950;
+    letter-spacing: 4px;
+    font-style: italic;
+    color: #fff;
+    text-shadow: 0 0 14px var(--accent), 0 0 32px var(--accent);
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+    margin-bottom: 18px;
+    font-weight: 700;
+  }
+  .diff-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .diff-btn {
+    cursor: pointer;
+    background: rgba(12, 20, 38, 0.85);
+    border: 1.5px solid rgba(255,255,255,0.16);
+    color: #9cb4d0;
+    padding: 10px 6px;
+    transform: skewX(-10deg);
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    transition: all 0.16s ease;
+  }
+  .diff-btn span { display: block; transform: skewX(10deg); }
+  .diff-btn small {
+    display: block;
+    font-size: 9px;
+    font-weight: 600;
+    opacity: 0.78;
+    margin-top: 2px;
+    letter-spacing: 0.8px;
+  }
+  .diff-btn[data-diff="normal"].active {
+    border-color: #22b8ff;
+    color: #fff;
+    background: rgba(34, 184, 255, 0.22);
+    box-shadow: 0 0 18px rgba(34, 184, 255, 0.55);
+  }
+  .diff-btn[data-diff="fast"].active {
+    border-color: #ff2a46;
+    color: #fff;
+    background: rgba(255, 42, 70, 0.22);
+    box-shadow: 0 0 18px rgba(255, 42, 70, 0.55);
+  }
+  .diff-btn[data-diff="extreme"].active {
+    border-color: #b63dff;
+    color: #fff;
+    background: rgba(182, 61, 255, 0.24);
+    box-shadow: 0 0 18px rgba(182, 61, 255, 0.6);
+  }
+  .best-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 8px 14px;
+    margin-bottom: 18px;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .best-strip strong {
+    color: #fff;
+    font-size: 16px;
+    text-shadow: 0 0 10px var(--accent-glow);
+  }
+  .primary-btn {
+    width: 100%;
+    cursor: pointer;
+    background: var(--accent);
+    border: none;
+    color: #030712;
+    font-size: 18px;
+    font-weight: 950;
+    letter-spacing: 3px;
+    padding: 14px 20px;
+    transform: skewX(-10deg);
+    box-shadow: 0 0 24px var(--accent-glow);
+    transition: transform 0.12s, filter 0.15s;
+    text-transform: uppercase;
+  }
+  .primary-btn span { display: inline-block; transform: skewX(10deg); }
+  .primary-btn:hover { filter: brightness(1.12); }
+  .primary-btn:active { transform: skewX(-10deg) scale(0.97); }
+  .hint-grid {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    text-align: left;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .hint-item {
+    background: rgba(255,255,255,0.025);
+    border-left: 2px solid var(--accent);
+    padding: 6px 8px;
+  }
+  .hint-item b { color: var(--text); display: block; font-size: 10px; letter-spacing: 1px; margin-bottom: 1px; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 16px 0 18px;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 10px 6px;
+  }
+  .stat-box .lbl {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .stat-box .val {
+    font-size: 20px;
+    font-weight: 900;
+    color: #fff;
+    margin-top: 3px;
+    text-shadow: 0 0 10px var(--accent-glow);
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .sec-btn {
+    cursor: pointer;
+    background: transparent;
+    border: 1.5px solid var(--accent);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    padding: 13px 12px;
+    transform: skewX(-10deg);
+    text-transform: uppercase;
+  }
+  .sec-btn span { display: inline-block; transform: skewX(10deg); }
+  .sec-btn:active { background: rgba(255,255,255,0.1); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-group">
+    <div class="hud-box">
+      <div>
+        <div class="hud-label">DISTANCE</div>
+        <div class="hud-val" id="hud-dist">0m</div>
+      </div>
+    </div>
+    <div class="hud-box">
+      <div>
+        <div class="hud-label">SCORE</div>
+        <div class="hud-val" id="hud-score">0</div>
+      </div>
+    </div>
+    <div class="hud-box">
+      <div>
+        <div class="hud-label">BEST</div>
+        <div class="hud-val" id="hud-best">0m</div>
+      </div>
+    </div>
+  </div>
+  <div class="hud-group">
+    <button class="hud-btn" id="btn-mute"><span>SFX ON</span></button>
+    <button class="hud-btn" id="btn-pause"><span>PAUSE</span></button>
+  </div>
+</div>
+
+<div id="touch-hint"><span>◀ HOLD LEFT / RIGHT OR DRAG ▶</span></div>
+
+<!-- Start Menu -->
+<div class="overlay" id="menu-overlay">
+  <div class="card">
+    <div class="title">NEONDRIFT</div>
+    <div class="subtitle">3D HIGH-VOLTAGE ENDLESS ROLLER</div>
+    <div class="diff-row">
+      <button class="diff-btn active" data-diff="normal"><span>NORMAL<small>BLUE · CRUISER</small></span></button>
+      <button class="diff-btn" data-diff="fast"><span>FAST<small>RED · TURBO</small></span></button>
+      <button class="diff-btn" data-diff="extreme"><span>EXTREME<small>PURPLE · HYPER</small></span></button>
+    </div>
+    <div class="best-strip">
+      <span>BEST DISTANCE (<span id="menu-diff-label">NORMAL</span>)</span>
+      <strong id="menu-best">0m</strong>
+    </div>
+    <button class="primary-btn" id="btn-start"><span>DROP IN</span></button>
+    <div class="hint-grid">
+      <div class="hint-item"><b>STEER</b>Hold Left / Right side, drag finger, or ← / → &amp; A / D</div>
+      <div class="hint-item"><b>SURVIVE 3D</b>Dodge lightning blocks, hit launch ramps &amp; stay on the track!</div>
+    </div>
+  </div>
+</div>
+
+<!-- Pause Overlay -->
+<div class="overlay hidden" id="pause-overlay">
+  <div class="card">
+    <div class="title" style="font-size:34px;">PAUSED</div>
+    <div class="subtitle">SLOPE SUSPENDED</div>
+    <div class="btn-row" style="margin-top:14px;">
+      <button class="primary-btn" id="btn-resume"><span>RESUME</span></button>
+      <button class="sec-btn" id="btn-quit"><span>MENU</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Game Over Overlay -->
+<div class="overlay hidden" id="gameover-overlay">
+  <div class="card">
+    <div class="title" style="font-size:34px;">DERAILED</div>
+    <div class="subtitle" id="go-subtitle">OUT OF TRACK</div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="lbl">DISTANCE</div><div class="val" id="go-dist">0m</div></div>
+      <div class="stat-box"><div class="lbl">BEST</div><div class="val" id="go-best">0m</div></div>
+      <div class="stat-box"><div class="lbl">SCORE</div><div class="val" id="go-score">0</div></div>
+    </div>
+    <div class="btn-row">
+      <button class="primary-btn" id="btn-retry"><span>RETRY</span></button>
+      <button class="sec-btn" id="btn-menu"><span>MENU</span></button>
+    </div>
+  </div>
+</div>
+
+<script src="../sparkade-scores.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  const hudDist = document.getElementById('hud-dist');
+  const hudScore = document.getElementById('hud-score');
+  const hudBest = document.getElementById('hud-best');
+  const touchHint = document.getElementById('touch-hint');
+
+  const menuOverlay = document.getElementById('menu-overlay');
+  const pauseOverlay = document.getElementById('pause-overlay');
+  const goOverlay = document.getElementById('gameover-overlay');
+  const menuBest = document.getElementById('menu-best');
+  const menuDiffLabel = document.getElementById('menu-diff-label');
+  const goDist = document.getElementById('go-dist');
+  const goBest = document.getElementById('go-best');
+  const goScore = document.getElementById('go-score');
+  const goSubtitle = document.getElementById('go-subtitle');
+  const btnMute = document.getElementById('btn-mute');
+  const btnPause = document.getElementById('btn-pause');
+
+  const TAU = Math.PI * 2;
+  const STORAGE_KEY = 'voltslope_bests_v1';
+
+  const DIFFS = {
+    normal: {
+      name: 'NORMAL',
+      accent: '#22b8ff',
+      bright: '#a6ecff',
+      glow: 'rgba(34, 184, 255, 0.45)',
+      rgb: [34, 184, 255],
+      bgTop: '#040a18',
+      bgHorizon: '#0b254a',
+      baseSpeed: 28,
+      maxSpeed: 54,
+      accel: 0.42,
+      trackWidth: 8.6,
+      minWidth: 5.4,
+      obsRate: 0.42,
+      jagged: 1.0,
+      boltRate: 13,
+      bpm: 126
+    },
+    fast: {
+      name: 'FAST',
+      accent: '#ff2a46',
+      bright: '#ffb0bc',
+      glow: 'rgba(255, 42, 70, 0.48)',
+      rgb: [255, 42, 70],
+      bgTop: '#120308',
+      bgHorizon: '#3c0b1b',
+      baseSpeed: 36,
+      maxSpeed: 68,
+      accel: 0.56,
+      trackWidth: 7.8,
+      minWidth: 4.9,
+      obsRate: 0.56,
+      jagged: 1.5,
+      boltRate: 18,
+      bpm: 146
+    },
+    extreme: {
+      name: 'EXTREME',
+      accent: '#b63dff',
+      bright: '#ecc2ff',
+      glow: 'rgba(182, 61, 255, 0.52)',
+      rgb: [182, 61, 255],
+      bgTop: '#0a0314',
+      bgHorizon: '#2b0c4d',
+      baseSpeed: 44,
+      maxSpeed: 82,
+      accel: 0.72,
+      trackWidth: 7.2,
+      minWidth: 4.5,
+      obsRate: 0.68,
+      jagged: 2.0,
+      boltRate: 24,
+      bpm: 164
+    }
+  };
+
+  // World constants
+  const SEG_LEN = 8.0;
+  const SLOPE_DROP = 0.24; // downward slope grade per Z unit (gives authentic downhill Slope feel!)
+  const VIEW_DIST = 190;
+  const BALL_R = 0.62;
+
+  // State
+  let currentDiffKey = 'normal';
+  let theme = DIFFS.normal;
+  let state = 'menu'; // menu, playing, dying, paused, gameover
+  let bestDist = { normal: 0, fast: 0, extreme: 0 };
+
+  let width = 1, height = 1, dpr = 1, fov = 520;
+  let segments = [];
+  let nextSegIdx = 0;
+  let lastCenterX = 0;
+  let lastY = 0;
+
+  let ball = {
+    x: 0, y: BALL_R, z: 4,
+    vx: 0, vy: 0, vz: 28,
+    grounded: true,
+    rollSpin: 0,
+    trail: []
+  };
+  let cam = { x: 0, y: 5.5, z: -4, roll: 0 };
+
+  let distance = 0;
+  let bonusScore = 0;
+  let boostTimer = 0;
+  let hintTimer = 0;
+  let dyingTimer = 0;
+
+  // Input
+  let keyLeft = false, keyRight = false;
+  let touchDir = 0;
+  let dragActive = false, dragLastX = 0, dragVel = 0;
+
+  // FX
+  let sparks = [];
+  let skyStars = [];
+  let shake = 0;
+  let flashAlpha = 0;
+  let flashColor = '#ffffff';
+  let globalTime = 0;
+  let boltSeedTick = 0;
+
+  for (let i = 0; i < 42; i++) {
+    skyStars.push({ x: Math.random(), y: Math.random() * 0.56, r: 0.8 + Math.random() * 1.7, p: Math.random() * TAU });
+  }
+
+  // Audio
+  let audioCtx = null;
+  let muted = (() => { try { return localStorage.getItem('voltarcade_muted_v1') === '1'; } catch (_) { return false; } })();
+  let beatAccum = 0;
+  let beatStep = 0;
+
+  function loadBest() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) bestDist = { ...bestDist, ...JSON.parse(raw) };
+    } catch (_) {}
+  }
+  function saveBest() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bestDist)); } catch (_) {}
+  }
+
+  function ensureAudio() {
+    if (muted) return;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+
+  function playTone(f1, f2, dur, type = 'sawtooth', vol = 0.08) {
+    if (muted || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f1, now);
+    if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + dur + 0.01);
+  }
+
+  function playJumpSound() { playTone(220, 740, 0.22, 'triangle', 0.1); }
+  function playOrbSound() {
+    playTone(540, 1080, 0.14, 'triangle', 0.09);
+    setTimeout(() => playTone(820, 1480, 0.12, 'sine', 0.07), 45);
+  }
+  function playCrashSound() {
+    playTone(340, 44, 0.55, 'sawtooth', 0.13);
+    playTone(180, 36, 0.62, 'square', 0.09);
+  }
+  function playBeat(step) {
+    if (muted || !audioCtx) return;
+    const seq = [55, 55, 65.4, 55, 82.4, 73.4, 65.4, 73.4];
+    const f = seq[step % seq.length] * (boostTimer > 0 ? 1.25 : 1);
+    playTone(f, f * 0.94, 0.1, 'sawtooth', 0.032);
+    if (step % 4 === 0) playTone(115, 38, 0.085, 'sine', 0.07);
+    else if (step % 2 === 1) playTone(760, 260, 0.025, 'square', 0.015);
+  }
+
+  function applyTheme(key) {
+    currentDiffKey = key;
+    theme = DIFFS[key];
+    document.documentElement.style.setProperty('--accent', theme.accent);
+    document.documentElement.style.setProperty('--accent-bright', theme.bright);
+    document.documentElement.style.setProperty('--accent-glow', theme.glow);
+    menuDiffLabel.textContent = theme.name;
+    menuBest.textContent = bestDist[key] + 'm';
+    hudBest.textContent = bestDist[key] + 'm';
+    document.querySelectorAll('.diff-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.diff === key);
+    });
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fov = Math.min(width, height) * 0.82;
+  }
+
+  // Track generator (guarantees playable gaps with launch ramps + dodging lanes!)
+  function generateSegment() {
+    const idx = nextSegIdx++;
+    const z0 = idx * SEG_LEN;
+    const z1 = z0 + SEG_LEN;
+    const y0 = lastY;
+    const y1 = y0 - SEG_LEN * SLOPE_DROP;
+
+    const progress = Math.min(1, idx / 95);
+    const w = theme.trackWidth - (theme.trackWidth - theme.minWidth) * progress;
+
+    // Gentle S-curves after safe start runway (first 7 segments straight)
+    let shift = 0;
+    if (idx > 7) {
+      shift = Math.sin(idx * 0.32) * 1.45 + (Math.random() - 0.5) * 1.1;
+    }
+    const cx0 = lastCenterX;
+    const cx1 = Math.max(-14, Math.min(14, cx0 + shift));
+
+    // Decide gap + jump ramp pair cleanly
+    const prevSeg = segments[segments.length - 1];
+    let isGap = false;
+    let isRamp = false;
+
+    if (prevSeg && prevSeg.isRamp) {
+      isGap = true; // always place a thrilling gap right after a launch ramp!
+    } else if (idx > 12 && prevSeg && !prevSeg.isGap && Math.random() < 0.11) {
+      isRamp = true;
+    }
+
+    const blocks = [];
+    let orb = null;
+
+    if (!isGap && !isRamp && idx > 5) {
+      // Spawn 1 or 2 3D lightning obstacle blocks leaving plenty of room to steer around
+      if (Math.random() < theme.obsRate + progress * 0.18) {
+        const bw = 1.4 + Math.random() * 1.0;
+        const bh = 1.65 + Math.random() * 0.7;
+        const maxOff = Math.max(0.6, w * 0.5 - bw * 0.5 - 0.45);
+        const moving = idx > 16 && Math.random() < 0.34;
+        const off = (Math.random() * 2 - 1) * maxOff;
+        blocks.push({
+          relX: off,
+          baseRelX: off,
+          w: bw,
+          h: bh,
+          d: 1.8,
+          moving,
+          moveAmp: moving ? maxOff * 0.78 : 0,
+          moveSpeed: 1.5 + Math.random() * 1.3,
+          phase: Math.random() * TAU
+        });
+      }
+      // Collectible floating energy orb
+      if (Math.random() < 0.28) {
+        orb = {
+          relX: (Math.random() * 2 - 1) * (w * 0.34),
+          collected: false
+        };
+      }
+    }
+
+    segments.push({
+      idx, z0, z1, y0, y1,
+      cx0, cx1,
+      w,
+      isGap,
+      isRamp,
+      blocks,
+      orb
+    });
+
+    lastCenterX = cx1;
+    lastY = y1;
+  }
+
+  function resetTrack() {
+    segments = [];
+    nextSegIdx = 0;
+    lastCenterX = 0;
+    lastY = 0;
+    for (let i = 0; i < 30; i++) generateSegment();
+
+    ball = {
+      x: 0,
+      y: BALL_R,
+      z: 4.0,
+      vx: 0,
+      vy: 0,
+      vz: theme.baseSpeed,
+      grounded: true,
+      rollSpin: 0,
+      trail: []
+    };
+    cam = { x: 0, y: 4.8, z: -2.6, roll: 0 };
+    distance = 0;
+    bonusScore = 0;
+    boostTimer = 0;
+    sparks = [];
+  }
+
+  function updateHud() {
+    const d = Math.floor(distance);
+    const totalScore = d * 10 + bonusScore;
+    hudDist.textContent = d + 'm';
+    hudScore.textContent = totalScore.toLocaleString();
+    hudBest.textContent = bestDist[currentDiffKey] + 'm';
+  }
+
+  function startGame() {
+    ensureAudio();
+    resetTrack();
+    updateHud();
+    menuOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    goOverlay.classList.add('hidden');
+    state = 'playing';
+    hintTimer = 3.2;
+    touchHint.classList.add('visible');
+    playTone(220, 660, 0.2, 'triangle', 0.09);
+  }
+
+  function triggerCrash(reason) {
+    if (state !== 'playing') return;
+    state = 'dying';
+    dyingTimer = 0.95;
+    touchHint.classList.remove('visible');
+    shake = 16;
+    flashAlpha = 0.5;
+    flashColor = '#ff2a46';
+    playCrashSound();
+
+    const p = project(ball.x, ball.y, ball.z);
+    if (p) {
+      for (let i = 0; i < 36; i++) {
+        const a = Math.random() * TAU;
+        const spd = 90 + Math.random() * 240;
+        sparks.push({
+          x: p.x, y: p.y,
+          vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+          life: 0.35 + Math.random() * 0.45, maxLife: 0.8,
+          color: i % 2 === 0 ? '#ffffff' : '#ff2a46',
+          size: 2 + Math.random() * 2.8
+        });
+      }
+    }
+    goSubtitle.dataset.reason = reason;
+  }
+
+  // 3D Camera Projection with dynamic banking roll & downward slope look-ahead!
+  function project(wx, wy, wz) {
+    const dx = wx - cam.x;
+    const dy = wy - cam.y;
+    const dz = wz - cam.z;
+    if (dz <= 0.4) return null;
+
+    // Slight downward pitch to match slope angle
+    const pitch = 0.27;
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    const ry = dy * cosP + dz * sinP;
+    const rz = -dy * sinP + dz * cosP;
+    if (rz <= 0.4) return null;
+
+    // Camera banking roll
+    const cosR = Math.cos(cam.roll), sinR = Math.sin(cam.roll);
+    const rx = dx * cosR - ry * sinR;
+    const ry2 = dx * sinR + ry * cosR;
+
+    const scale = fov / rz;
+    return {
+      x: width * 0.5 + rx * scale,
+      y: height * 0.42 - ry2 * scale,
+      scale,
+      rz
+    };
+  }
+
+  function buildBolt(x1, y1, x2, y2, jag, steps, seed) {
+    const pts = [{ x: x1, y: y1 }];
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const env = Math.sin(t * Math.PI);
+      const r = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+      const n = (r - Math.floor(r)) * 2 - 1;
+      pts.push({ x: x1 + dx * t + nx * n * jag * env, y: y1 + dy * t + ny * n * jag * env });
+    }
+    pts.push({ x: x2, y: y2 });
+    return pts;
+  }
+
+  function strokeBolt(pts, color, coreColor, widthCore, alpha = 1) {
+    if (pts.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const trace = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    };
+    ctx.globalAlpha = 0.22 * alpha; ctx.strokeStyle = color; ctx.lineWidth = widthCore * 4.0; trace();
+    ctx.globalAlpha = 0.65 * alpha; ctx.strokeStyle = color; ctx.lineWidth = widthCore * 1.9; trace();
+    ctx.globalAlpha = 0.95 * alpha; ctx.strokeStyle = coreColor; ctx.lineWidth = widthCore; trace();
+    ctx.restore();
+  }
+
+  function drawQuad(p1, p2, p3, p4, fill, stroke, lineW = 1) {
+    if (!p1 || !p2 || !p3 || !p4) return;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.lineTo(p4.x, p4.y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineW; ctx.stroke(); }
+  }
+
+  function draw3DBlock(cxW, baseY, czW, bw, bh, bd, fogA, seed) {
+    const hx = bw * 0.5, hz = bd * 0.5;
+    const zF = czW - hz, zB = czW + hz;
+    const yF0 = baseY + hz * SLOPE_DROP;
+    const yB0 = baseY - hz * SLOPE_DROP;
+
+    const flb = project(cxW - hx, yF0, zF);
+    const frb = project(cxW + hx, yF0, zF);
+    const flt = project(cxW - hx, yF0 + bh, zF);
+    const frt = project(cxW + hx, yF0 + bh, zF);
+
+    const blb = project(cxW - hx, yB0, zB);
+    const brb = project(cxW + hx, yB0, zB);
+    const blt = project(cxW - hx, yB0 + bh, zB);
+    const brt = project(cxW + hx, yB0 + bh, zB);
+
+    if (!flb || !frb || !flt || !frt || !blt || !brt) return;
+
+    // Visible side face (left or right depending on camera X)
+    if (cam.x < cxW - hx && blb) {
+      drawQuad(blb, flb, flt, blt, `rgba(140, 12, 34, ${0.82 * fogA})`, `rgba(255, 65, 95, ${0.85 * fogA})`, 1.2);
+    } else if (cam.x > cxW + hx && brb) {
+      drawQuad(frb, brb, brt, frt, `rgba(140, 12, 34, ${0.82 * fogA})`, `rgba(255, 65, 95, ${0.85 * fogA})`, 1.2);
+    }
+    // Top face
+    drawQuad(flt, frt, brt, blt, `rgba(255, 52, 86, ${0.58 * fogA})`, `rgba(255, 160, 180, ${0.9 * fogA})`, 1.3);
+    // Front face
+    drawQuad(flb, frb, frt, flt, `rgba(215, 20, 56, ${0.85 * fogA})`, null);
+
+    // Crackling lightning edges on front face when close!
+    if (fogA > 0.35) {
+      const j = Math.min(4.5, flb.scale * 0.08 * theme.jagged);
+      strokeBolt(buildBolt(flt.x, flt.y, frt.x, frt.y, j, 4, boltSeedTick + seed), '#ff2a46', '#ffffff', 1.1, fogA);
+      strokeBolt(buildBolt(flb.x, flb.y, flt.x, flt.y, j, 4, boltSeedTick + seed + 3), '#ff2a46', '#ffffff', 0.95, fogA);
+      strokeBolt(buildBolt(frb.x, frb.y, frt.x, frt.y, j, 4, boltSeedTick + seed + 7), '#ff2a46', '#ffffff', 0.95, fogA);
+    }
+  }
+
+  function render() {
+    // 1. Deep 3D Cyber-Horizon Sky
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, theme.bgTop);
+    sky.addColorStop(0.52, theme.bgHorizon);
+    sky.addColorStop(1, '#02040a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+
+    // Distant synth horizon glow + starfield
+    const horizonY = height * 0.44;
+    const hGlow = ctx.createRadialGradient(width * 0.5, horizonY, 10, width * 0.5, horizonY, width * 0.65);
+    hGlow.addColorStop(0, theme.glow);
+    hGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save();
+    ctx.globalAlpha = 0.25 + (boostTimer > 0 ? 0.16 : 0);
+    ctx.fillStyle = hGlow;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+
+    for (const st of skyStars) {
+      const tw = 0.3 + 0.7 * Math.abs(Math.sin(globalTime * 1.8 + st.p));
+      ctx.globalAlpha = tw * 0.55;
+      ctx.fillStyle = theme.bright;
+      ctx.beginPath(); ctx.arc(st.x * width, st.y * height, st.r, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.save();
+    if (shake > 0.2) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+
+    // 2. Render 3D Slope Track Segments (back to front = Painter's Algorithm!)
+    const [rT, gT, bT] = theme.rgb;
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const seg = segments[i];
+      const dz = seg.z0 - cam.z;
+      if (dz > VIEW_DIST || seg.z1 < cam.z + 0.6) continue;
+      if (seg.isGap) continue;
+
+      const fogA = Math.max(0.06, Math.min(1, 1 - dz / VIEW_DIST));
+      const hw = seg.w * 0.5;
+      const thick = 0.75;
+
+      // Top corners
+      const pL0 = project(seg.cx0 - hw, seg.y0, seg.z0);
+      const pR0 = project(seg.cx0 + hw, seg.y0, seg.z0);
+      const pL1 = project(seg.cx1 - hw, seg.y1, seg.z1);
+      const pR1 = project(seg.cx1 + hw, seg.y1, seg.z1);
+
+      // Extruded bottom thickness corners (gives authentic floating 3D platform volume!)
+      const bL0 = project(seg.cx0 - hw, seg.y0 - thick, seg.z0);
+      const bR0 = project(seg.cx0 + hw, seg.y0 - thick, seg.z0);
+      const bL1 = project(seg.cx1 - hw, seg.y1 - thick, seg.z1);
+      const bR1 = project(seg.cx1 + hw, seg.y1 - thick, seg.z1);
+
+      if (!pL0 || !pR0 || !pL1 || !pR1) continue;
+
+      // Extruded 3D side walls & front lip
+      if (bL0 && bL1) drawQuad(pL0, pL1, bL1, bL0, `rgba(${rT >> 2},${gT >> 2},${bT >> 2},${0.75 * fogA})`, `rgba(${rT},${gT},${bT},${0.35 * fogA})`, 1);
+      if (bR0 && bR1) drawQuad(pR0, pR1, bR1, bR0, `rgba(${rT >> 2},${gT >> 2},${bT >> 2},${0.75 * fogA})`, `rgba(${rT},${gT},${bT},${0.35 * fogA})`, 1);
+      if (bL0 && bR0) drawQuad(pL0, pR0, bR0, bL0, `rgba(${rT >> 1},${gT >> 1},${bT >> 1},${0.7 * fogA})`, null);
+
+      // Road top surface (alternating subtle neon grid tiles + glowing ramp color!)
+      const alt = seg.idx % 2 === 0;
+      const fillCol = seg.isRamp
+        ? `rgba(255, 200, 35, ${0.42 * fogA})`
+        : (alt ? `rgba(8, 18, 38, ${0.92 * fogA})` : `rgba(12, 26, 52, ${0.92 * fogA})`);
+      drawQuad(pL0, pR0, pR1, pL1, fillCol, `rgba(${rT},${gT},${bT},${0.28 * fogA})`, 1);
+
+      // Inner longitudinal neon lane grid lines
+      ctx.strokeStyle = seg.isRamp ? `rgba(255, 230, 120, ${0.75 * fogA})` : `rgba(${rT},${gT},${bT},${0.26 * fogA})`;
+      ctx.lineWidth = 1;
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const x0 = pL0.x + (pR0.x - pL0.x) * frac;
+        const y0 = pL0.y + (pR0.y - pL0.y) * frac;
+        const x1 = pL1.x + (pR1.x - pL1.x) * frac;
+        const y1 = pL1.y + (pR1.y - pL1.y) * frac;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+
+      // Glowing outer track edge rails (crackling lightning on close segments!)
+      if (fogA > 0.45 && seg.idx % 2 === 0) {
+        const rJag = Math.min(3.5, pL0.scale * 0.05 * theme.jagged);
+        strokeBolt(buildBolt(pL0.x, pL0.y, pL1.x, pL1.y, rJag, 4, boltSeedTick + seg.idx * 7), seg.isRamp ? '#ffe14d' : theme.accent, '#ffffff', 1.1, fogA * 0.9);
+        strokeBolt(buildBolt(pR0.x, pR0.y, pR1.x, pR1.y, rJag, 4, boltSeedTick + seg.idx * 7 + 3), seg.isRamp ? '#ffe14d' : theme.accent, '#ffffff', 1.1, fogA * 0.9);
+      } else {
+        ctx.strokeStyle = seg.isRamp ? `rgba(255,225,77,${fogA})` : `rgba(${rT},${gT},${bT},${0.88 * fogA})`;
+        ctx.lineWidth = Math.max(1.2, 2.4 * fogA);
+        ctx.beginPath();
+        ctx.moveTo(pL0.x, pL0.y); ctx.lineTo(pL1.x, pL1.y);
+        ctx.moveTo(pR0.x, pR0.y); ctx.lineTo(pR1.x, pR1.y);
+        ctx.stroke();
+      }
+
+      // Ramp chevron boost arrows
+      if (seg.isRamp) {
+        const m0 = project(seg.cx0, seg.y0 + 0.1, seg.z0 + 1.5);
+        const m1 = project(seg.cx1, seg.y1 + 0.1, seg.z1 - 1.5);
+        if (m0 && m1) {
+          strokeBolt(buildBolt(m0.x, m0.y, m1.x, m1.y, 4, 4, boltSeedTick + seg.idx), '#ffe14d', '#ffffff', 1.4, fogA);
+        }
+      }
+
+      // 3D Obstacle blocks on this segment
+      const midZ = (seg.z0 + seg.z1) * 0.5;
+      const midY = (seg.y0 + seg.y1) * 0.5;
+      const midCX = (seg.cx0 + seg.cx1) * 0.5;
+      for (let b = 0; b < seg.blocks.length; b++) {
+        const blk = seg.blocks[b];
+        draw3DBlock(midCX + blk.relX, midY, midZ, blk.w, blk.h, blk.d, fogA, seg.idx * 13 + b * 5);
+      }
+
+      // Floating Golden Surge Orb
+      if (seg.orb && !seg.orb.collected) {
+        const bob = Math.sin(globalTime * 6 + seg.idx) * 0.25;
+        const op = project(midCX + seg.orb.relX, midY + 1.15 + bob, midZ);
+        if (op) {
+          const or = Math.max(3, 0.55 * op.scale);
+          ctx.fillStyle = `rgba(255, 225, 77, ${0.32 * fogA})`;
+          ctx.beginPath(); ctx.arc(op.x, op.y, or * 1.9, 0, TAU); ctx.fill();
+          ctx.fillStyle = `rgba(255, 225, 77, ${fogA})`;
+          ctx.beginPath(); ctx.arc(op.x, op.y, or, 0, TAU); ctx.fill();
+          ctx.fillStyle = `rgba(255, 255, 255, ${fogA})`;
+          ctx.beginPath(); ctx.arc(op.x, op.y, or * 0.45, 0, TAU); ctx.fill();
+        }
+      }
+    }
+
+    // 3. Player Plasma Ball + 3D Comet Trail + Ground Shadow
+    if (state !== 'dying') {
+      // Comet trail behind ball
+      if (ball.trail.length > 1) {
+        for (let i = 1; i < ball.trail.length; i++) {
+          const t = i / ball.trail.length;
+          const p0 = project(ball.trail[i - 1].x, ball.trail[i - 1].y, ball.trail[i - 1].z);
+          const p1 = project(ball.trail[i].x, ball.trail[i].y, ball.trail[i].z);
+          if (!p0 || !p1) continue;
+          ctx.strokeStyle = boostTimer > 0 ? '#ffe14d' : theme.accent;
+          ctx.globalAlpha = t * t * 0.55;
+          ctx.lineWidth = Math.max(1.5, BALL_R * p1.scale * 1.5 * t);
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Ground shadow projected directly below ball if over track
+      const segUnder = getSegmentAtZ(ball.z);
+      if (segUnder && !segUnder.isGap) {
+        const surfY = surfaceYAt(segUnder, ball.z);
+        const sp = project(ball.x, surfY + 0.04, ball.z);
+        if (sp) {
+          const heightAbove = Math.max(0, ball.y - BALL_R - surfY);
+          const sr = Math.max(4, BALL_R * sp.scale * Math.max(0.35, 1 - heightAbove * 0.14));
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+          ctx.beginPath(); ctx.ellipse(sp.x, sp.y, sr * 1.15, sr * 0.45, 0, 0, TAU); ctx.fill();
+        }
+      }
+
+      // Glowing 3D Energy Sphere with rolling neon meridian arcs!
+      const bp = project(ball.x, ball.y, ball.z);
+      if (bp) {
+        const br = Math.max(8, BALL_R * bp.scale);
+        const orbCol = boostTimer > 0 ? '#ffe14d' : theme.accent;
+
+        // Aura
+        const ag = ctx.createRadialGradient(bp.x, bp.y, br * 0.2, bp.x, bp.y, br * 2.1);
+        ag.addColorStop(0, orbCol);
+        ag.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.save(); ctx.globalAlpha = 0.48; ctx.fillStyle = ag;
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, br * 2.1, 0, TAU); ctx.fill();
+        ctx.restore();
+
+        // Sphere gradient (gives real 3D ball lighting!)
+        const sg = ctx.createRadialGradient(bp.x - br * 0.3, bp.y - br * 0.35, br * 0.1, bp.x, bp.y, br);
+        sg.addColorStop(0, '#ffffff');
+        sg.addColorStop(0.45, boostTimer > 0 ? '#ffe14d' : theme.bright);
+        sg.addColorStop(1, orbCol);
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, br, 0, TAU); ctx.fill();
+
+        // Rolling high-voltage latitude ring (shows ball rotation!)
+        ctx.save();
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, br, 0, TAU); ctx.clip();
+        ctx.strokeStyle = '#ffffff';
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 1.6;
+        const spinOff = ((ball.rollSpin % 1) + 1) % 1;
+        const ringY = bp.y + (spinOff * 2 - 1) * br;
+        ctx.beginPath();
+        ctx.ellipse(bp.x, ringY, br * 0.96, br * 0.24, 0, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Sparks
+    for (const s of sparks) {
+      const a = Math.max(0, s.life / s.maxLife);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore(); // end shake
+
+    if (flashAlpha > 0.01) {
+      ctx.save(); ctx.globalAlpha = flashAlpha; ctx.fillStyle = flashColor;
+      ctx.fillRect(0, 0, width, height); ctx.restore();
+    }
+  }
+
+  function getSegmentAtZ(z) {
+    for (let i = 0; i < segments.length; i++) {
+      if (z >= segments[i].z0 && z < segments[i].z1) return segments[i];
+    }
+    return null;
+  }
+
+  function surfaceYAt(seg, z) {
+    const f = Math.max(0, Math.min(1, (z - seg.z0) / SEG_LEN));
+    return seg.y0 + (seg.y1 - seg.y0) * f;
+  }
+
+  function centerXAt(seg, z) {
+    const f = Math.max(0, Math.min(1, (z - seg.z0) / SEG_LEN));
+    return seg.cx0 + (seg.cx1 - seg.cx0) * f;
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    globalTime += dt;
+    boltSeedTick = Math.floor(globalTime * theme.boltRate);
+
+    if (shake > 0) shake = Math.max(0, shake - dt * 28);
+    if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.9);
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      s.vx *= 0.94; s.vy *= 0.94;
+      s.life -= dt;
+      if (s.life <= 0) sparks.splice(i, 1);
+    }
+
+    if (state === 'menu') {
+      // Gentle attract camera glide down endless slope
+      ball.z += 16 * dt;
+      while (segments[segments.length - 1].z1 < ball.z + VIEW_DIST + 40) generateSegment();
+      while (segments.length > 0 && segments[0].z1 < ball.z - 16) segments.shift();
+      const s = getSegmentAtZ(ball.z);
+      if (s) {
+        ball.x += (centerXAt(s, ball.z) - ball.x) * Math.min(1, dt * 4);
+        ball.y = surfaceYAt(s, ball.z) + BALL_R;
+      }
+      cam.x += (ball.x - cam.x) * Math.min(1, dt * 6);
+      cam.y += (ball.y + 4.3 - cam.y) * Math.min(1, dt * 6);
+      cam.z = ball.z - 6.6;
+      ball.rollSpin += dt * 3.5;
+    } else if (state === 'playing') {
+      if (hintTimer > 0) {
+        hintTimer -= dt;
+        if (hintTimer <= 0) touchHint.classList.remove('visible');
+      }
+      if (boostTimer > 0) boostTimer = Math.max(0, boostTimer - dt);
+
+      // Synth beat
+      const beatInt = 60 / (theme.bpm * 2);
+      beatAccum += dt;
+      if (beatAccum >= beatInt) { beatAccum -= beatInt; playBeat(beatStep++); }
+
+      // Speed progression
+      const targetSpd = Math.min(theme.maxSpeed, theme.baseSpeed + distance * theme.accel * 0.08) * (boostTimer > 0 ? 1.24 : 1.0);
+      ball.vz += (targetSpd - ball.vz) * Math.min(1, dt * 3.5);
+
+      // Steering (keyboard + split-touch + finger drag)
+      const steerInput = (keyRight ? 1 : 0) - (keyLeft ? 1 : 0) + touchDir;
+      const steerAccel = 44;
+      if (steerInput !== 0) {
+        ball.vx += steerInput * steerAccel * dt;
+      } else {
+        ball.vx *= Math.pow(0.015, dt);
+      }
+      if (Math.abs(dragVel) > 0.01) {
+        ball.vx += dragVel;
+        dragVel *= 0.35;
+      }
+      ball.vx = Math.max(-18, Math.min(18, ball.vx));
+
+      ball.x += ball.vx * dt;
+      ball.z += ball.vz * dt;
+      ball.rollSpin += ball.vz * dt * 0.25;
+      distance = Math.max(distance, (ball.z - 4) * 0.5);
+
+      // Update moving obstacle blocks
+      for (const seg of segments) {
+        for (const blk of seg.blocks) {
+          if (blk.moving) {
+            blk.relX = Math.sin(globalTime * blk.moveSpeed + blk.phase) * blk.moveAmp;
+          }
+        }
+      }
+
+      // Gravity & Track collision
+      const seg = getSegmentAtZ(ball.z);
+      const onTrack = seg && !seg.isGap && Math.abs(ball.x - centerXAt(seg, ball.z)) <= (seg.w * 0.5 + 0.18);
+
+      if (onTrack) {
+        const surfY = surfaceYAt(seg, ball.z);
+        if (ball.y - BALL_R <= surfY + 0.15 && ball.vy <= 1.5) {
+          // Landed / rolling on track
+          if (!ball.grounded) {
+            const p = project(ball.x, surfY, ball.z);
+            if (p) {
+              for (let k = 0; k < 8; k++) {
+                const a = Math.random() * TAU;
+                sparks.push({ x: p.x, y: p.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, life: 0.25, maxLife: 0.25, color: theme.bright, size: 2 });
+              }
+            }
+          }
+          ball.y = surfY + BALL_R;
+          ball.vy = -ball.vz * SLOPE_DROP;
+          ball.grounded = true;
+
+          // Launch ramp boost!
+          if (seg.isRamp && ball.z > seg.z0 + SEG_LEN * 0.45) {
+            ball.vy = 11.5;
+            ball.grounded = false;
+            boostTimer = Math.max(boostTimer, 1.4);
+            playJumpSound();
+            shake = 5;
+          }
+        } else {
+          ball.vy -= 36 * dt;
+          ball.y += ball.vy * dt;
+          ball.grounded = false;
+        }
+      } else {
+        // Airborne / falling off track!
+        ball.vy -= 38 * dt;
+        ball.y += ball.vy * dt;
+        ball.grounded = false;
+      }
+
+      // Check fell into abyss
+      const refY = seg ? surfaceYAt(seg, ball.z) : (lastY + (segments[segments.length - 1].z1 - ball.z) * SLOPE_DROP);
+      if (ball.y < refY - 9.5) {
+        triggerCrash('FELL INTO THE ABYSS');
+      }
+
+      // Check obstacle blocks & orbs on current segment
+      if (seg && state === 'playing') {
+        const midZ = (seg.z0 + seg.z1) * 0.5;
+        const midY = (seg.y0 + seg.y1) * 0.5;
+        const midCX = (seg.cx0 + seg.cx1) * 0.5;
+
+        for (const blk of seg.blocks) {
+          const bx = midCX + blk.relX;
+          if (Math.abs(ball.x - bx) < (blk.w * 0.5 + BALL_R * 0.72) &&
+              Math.abs(ball.z - midZ) < (blk.d * 0.5 + BALL_R * 0.72) &&
+              ball.y - BALL_R < midY + blk.h - 0.15) {
+            triggerCrash('HIGH-VOLTAGE IMPACT');
+            break;
+          }
+        }
+
+        if (seg.orb && !seg.orb.collected) {
+          const ox = midCX + seg.orb.relX;
+          if (Math.hypot(ball.x - ox, ball.z - midZ) < 1.35 && Math.abs(ball.y - (midY + 1.15)) < 1.8) {
+            seg.orb.collected = true;
+            bonusScore += 250;
+            boostTimer = Math.max(boostTimer, 1.6);
+            flashAlpha = 0.16;
+            flashColor = '#ffe14d';
+            playOrbSound();
+            const op = project(ox, midY + 1.15, midZ);
+            if (op) {
+              for (let k = 0; k < 14; k++) {
+                const a = Math.random() * TAU;
+                sparks.push({ x: op.x, y: op.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, life: 0.3, maxLife: 0.3, color: '#ffe14d', size: 2.2 });
+              }
+            }
+          }
+        }
+      }
+
+      // Record 3D trail
+      ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
+      if (ball.trail.length > 14) ball.trail.shift();
+
+      // Generate ahead & prune behind
+      while (segments[segments.length - 1].z1 < ball.z + VIEW_DIST + 40) generateSegment();
+      while (segments.length > 0 && segments[0].z1 < ball.z - 16) segments.shift();
+
+      // Smooth follow camera with exciting banking roll
+      cam.x += (ball.x - cam.x) * Math.min(1, dt * 8.5);
+      const targetCamY = Math.max(refY + 4.3, ball.y + 3.6);
+      cam.y += (targetCamY - cam.y) * Math.min(1, dt * 7.5);
+      cam.z = ball.z - 6.6;
+      const targetRoll = -ball.vx * 0.014;
+      cam.roll += (targetRoll - cam.roll) * Math.min(1, dt * 8);
+
+      const d = Math.floor(distance);
+      if (d > bestDist[currentDiffKey]) {
+        bestDist[currentDiffKey] = d;
+        saveBest();
+      }
+      updateHud();
+    } else if (state === 'dying') {
+      dyingTimer -= dt;
+      if (dyingTimer <= 0) {
+        state = 'gameover';
+        const d = Math.floor(distance);
+        goDist.textContent = d + 'm';
+        goBest.textContent = bestDist[currentDiffKey] + 'm';
+        goScore.textContent = (d * 10 + bonusScore).toLocaleString();
+        goSubtitle.textContent = d >= bestDist[currentDiffKey] && d > 0
+          ? 'NEW RECORD · ' + theme.name
+          : (goSubtitle.dataset.reason || 'DERAILED') + ' · ' + theme.name;
+        goOverlay.classList.remove('hidden');
+        if (window.SparkadeScores) window.SparkadeScores.show({ game: 'neondrift', score: d, mode: currentDiffKey, overlay: goOverlay });
+      }
+    }
+
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Input handlers
+  window.addEventListener('keydown', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); keyLeft = true; }
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); keyRight = true; }
+    else if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (state === 'playing' || state === 'paused') togglePause();
+    } else if (e.code === 'Space' || e.code === 'Enter') {
+      if (state === 'menu' || state === 'gameover') { e.preventDefault(); startGame(); }
+    }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyLeft = false;
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') keyRight = false;
+  });
+
+  // Touch / Pointer: supports both hold left/right half AND direct horizontal drag!
+  let activePtrId = null, ptrMoved = false;
+  canvas.addEventListener('pointerdown', e => {
+    if (state !== 'playing') return;
+    ensureAudio();
+    activePtrId = e.pointerId;
+    dragActive = true;
+    ptrMoved = false;
+    dragLastX = e.clientX;
+    touchDir = e.clientX < width * 0.5 ? -1 : 1;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!dragActive || e.pointerId !== activePtrId) return;
+    const dx = e.clientX - dragLastX;
+    if (Math.abs(dx) > 4) ptrMoved = true;
+    if (ptrMoved) {
+      touchDir = 0;
+      dragVel += (dx / Math.max(180, width)) * 75;
+    }
+    dragLastX = e.clientX;
+  });
+  const endPtr = e => {
+    if (e.pointerId === activePtrId) {
+      dragActive = false;
+      activePtrId = null;
+      touchDir = 0;
+    }
+  };
+  window.addEventListener('pointerup', endPtr);
+  window.addEventListener('pointercancel', endPtr);
+
+  // UI buttons
+  document.querySelectorAll('.diff-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      ensureAudio();
+      applyTheme(b.dataset.diff);
+      resetTrack();
+      playTone(460, 260, 0.06, 'square', 0.04);
+    });
+  });
+
+  document.getElementById('btn-start').addEventListener('click', startGame);
+  document.getElementById('btn-retry').addEventListener('click', startGame);
+  document.getElementById('btn-menu').addEventListener('click', () => {
+    state = 'menu';
+    goOverlay.classList.add('hidden');
+    applyTheme(currentDiffKey);
+    resetTrack();
+    menuOverlay.classList.remove('hidden');
+  });
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      touchDir = 0; dragActive = false;
+      pauseOverlay.classList.remove('hidden');
+    } else if (state === 'paused') {
+      state = 'playing';
+      pauseOverlay.classList.add('hidden');
+    }
+  }
+  btnPause.addEventListener('click', () => { if (state === 'playing' || state === 'paused') togglePause(); });
+  document.getElementById('btn-resume').addEventListener('click', togglePause);
+  document.getElementById('btn-quit').addEventListener('click', () => {
+    state = 'menu';
+    pauseOverlay.classList.add('hidden');
+    applyTheme(currentDiffKey);
+    resetTrack();
+    menuOverlay.classList.remove('hidden');
+  });
+
+  btnMute.querySelector('span').textContent = muted ? 'SFX OFF' : 'SFX ON';
+    btnMute.addEventListener('click', () => {
+    muted = !muted;
+      try { localStorage.setItem('voltarcade_muted_v1', muted ? '1' : '0'); } catch (_) {}
+    btnMute.querySelector('span').textContent = muted ? 'SFX OFF' : 'SFX ON';
+    if (!muted) ensureAudio();
+  });
+
+  window.addEventListener('resize', resize);
+
+  loadBest();
+  applyTheme('normal');
+  resize();
+  resetTrack();
+  updateHud();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

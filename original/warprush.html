@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WARPRUSH</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #02050d;
+      color: #fff;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', monospace;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-box {
+      background: rgba(4, 8, 20, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      padding: 8px 14px;
+      backdrop-filter: blur(5px);
+      transform: skewX(-10deg);
+    }
+
+    .hud-box > * {
+      transform: skewX(10deg);
+    }
+
+    .hud-label {
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      opacity: 0.74;
+    }
+
+    .hud-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: 1px;
+    }
+
+    .hud-sub {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      opacity: 0.82;
+      margin-top: 2px;
+    }
+
+    .hud-right {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    #muteBtn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: rgba(4, 8, 20, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      transform: skewX(-10deg);
+    }
+
+    #muteBtn span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    #milestoneBanner {
+      position: fixed;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%) skewX(-10deg) scale(0.9);
+      background: rgba(4, 8, 20, 0.88);
+      border: 2px solid #fff;
+      padding: 8px 24px;
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    #milestoneBanner.show {
+      opacity: 1;
+      transform: translateX(-50%) skewX(-10deg) scale(1);
+    }
+
+    #touchHint {
+      position: fixed;
+      bottom: 24px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 28px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s;
+      z-index: 10;
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    #touchHint.visible {
+      opacity: 1;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 20;
+      background: radial-gradient(circle at center, rgba(4, 8, 20, 0.36), rgba(2, 4, 12, 0.88));
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-wrap {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: clamp(36px, 9vw, 72px);
+      font-weight: 900;
+      letter-spacing: 8px;
+      text-transform: uppercase;
+      text-shadow: 0 0 34px rgba(34, 184, 255, 0.65);
+      line-height: 1.05;
+      padding-left: 8px;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      font-size: 12px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      opacity: 0.84;
+    }
+
+    .diff-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .diff-btn {
+      cursor: pointer;
+      background: rgba(5, 8, 18, 0.78);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+      transition: all 0.15s;
+      min-width: 112px;
+      text-align: center;
+    }
+
+    .diff-btn span {
+      display: block;
+      transform: skewX(10deg);
+    }
+
+    .diff-btn .diff-best {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      opacity: 0.74;
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    .diff-btn[data-diff="normal"].active {
+      background: #22b8ff;
+      color: #03101d;
+      border-color: #9ce6ff;
+      box-shadow: 0 0 24px rgba(34, 184, 255, 0.65);
+    }
+
+    .diff-btn[data-diff="fast"].active {
+      background: #ff2a46;
+      color: #fff;
+      border-color: #ff99a8;
+      box-shadow: 0 0 24px rgba(255, 42, 70, 0.65);
+    }
+
+    .diff-btn[data-diff="extreme"].active {
+      background: #b63dff;
+      color: #fff;
+      border-color: #eab8ff;
+      box-shadow: 0 0 24px rgba(182, 61, 255, 0.68);
+    }
+
+    .primary-btn {
+      cursor: pointer;
+      background: #fff;
+      color: #050814;
+      border: none;
+      padding: 14px 38px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+      box-shadow: 0 0 28px rgba(255, 255, 255, 0.4);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+
+    .primary-btn:hover {
+      transform: skewX(-10deg) scale(1.05);
+      box-shadow: 0 0 36px rgba(255, 255, 255, 0.68);
+    }
+
+    .primary-btn span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    .secondary-btn {
+      cursor: pointer;
+      margin-top: 12px;
+      background: rgba(5, 8, 18, 0.68);
+      color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      padding: 9px 22px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+    }
+
+    .secondary-btn span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    .controls-hint {
+      margin-top: 22px;
+      font-size: 12px;
+      letter-spacing: 0.8px;
+      opacity: 0.8;
+      text-align: center;
+      line-height: 1.75;
+      max-width: 420px;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      border-radius: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .stats-card {
+      background: rgba(5, 8, 18, 0.84);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      padding: 18px 34px;
+      margin-bottom: 22px;
+      text-align: center;
+      transform: skewX(-8deg);
+      min-width: 265px;
+    }
+
+    .stats-card > * {
+      transform: skewX(8deg);
+    }
+
+    .go-main {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 46px;
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+
+    .go-sub {
+      font-size: 13px;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      opacity: 0.85;
+      margin-top: 4px;
+    }
+
+    .go-record {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #ffe066;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-label" id="hudMode">NORMAL</div>
+      <div class="hud-value" id="hudGates">0</div>
+      <div class="hud-sub" id="hudBest">BEST 0</div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-box" style="text-align: right;">
+        <div class="hud-label">SPEED</div>
+        <div class="hud-value" id="hudSpeed">1.0×</div>
+      </div>
+      <button id="muteBtn" title="Toggle Sound (M)"><span id="muteLabel">SFX ON</span></button>
+    </div>
+  </div>
+
+  <div id="milestoneBanner">25 GATES!</div>
+
+  <div id="touchHint">
+    <span>◀ HOLD LEFT</span>
+    <span>HOLD RIGHT ▶</span>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="titleOverlay" class="overlay">
+    <div class="title-wrap">
+      <h1 id="mainTitle">WARPRUSH</h1>
+      <div class="subtitle">3D HIGH-VOLTAGE WARP RUNNER</div>
+    </div>
+
+    <div class="diff-row" id="diffRow">
+      <button class="diff-btn active" data-diff="normal">
+        <span>NORMAL</span>
+        <span class="diff-best" id="best-normal">BEST 0</span>
+      </button>
+      <button class="diff-btn" data-diff="fast">
+        <span>FAST</span>
+        <span class="diff-best" id="best-fast">BEST 0</span>
+      </button>
+      <button class="diff-btn" data-diff="extreme">
+        <span>EXTREME</span>
+        <span class="diff-best" id="best-extreme">BEST 0</span>
+      </button>
+    </div>
+
+    <button class="primary-btn" id="startBtn"><span>START</span></button>
+
+    <div class="controls-hint">
+      Touch / Mouse: Hold left or right half of screen to roll the tunnel<br />
+      Keyboard: <span class="kbd">←</span> / <span class="kbd">→</span> or <span class="kbd">A</span> / <span class="kbd">D</span> · <span class="kbd">SPACE</span> Start · <span class="kbd">M</span> Sound<br />
+      Warp through rotating plasma barriers at blinding speed!
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="title-wrap" style="margin-bottom: 16px;">
+      <h1 style="font-size: clamp(32px, 7vw, 56px); letter-spacing: 6px; padding-left: 6px;">CRASHED</h1>
+    </div>
+
+    <div class="stats-card">
+      <div class="hud-label">GATES CLEARED</div>
+      <div class="go-main" id="goGates">0</div>
+      <div class="go-sub" id="goSub">TIME: 0.00s · NORMAL</div>
+      <div class="go-record" id="goRecord"></div>
+    </div>
+
+    <button class="primary-btn" id="retryBtn"><span>RETRY (SPACE)</span></button>
+    <button class="secondary-btn" id="menuBtn"><span>DIFFICULTY (ESC)</span></button>
+  </div>
+
+  <script src="../sparkade-scores.js"></script>
+<script>
+    (() => {
+      'use strict';
+
+      const SIDES = 12;
+      const TAU = Math.PI * 2;
+      const SECTOR = TAU / SIDES;
+      const TUNNEL_R = 1.0;
+      const Z_FAR = 26;
+      const Z_PLAYER = 1.25;
+      const RING_STEP = 1.3;
+
+      const DIFFICULTIES = {
+        normal: {
+          label: 'NORMAL',
+          titleGlow: 'rgba(34, 184, 255, 0.65)',
+          baseSpeed: 8.5,
+          maxSpeed: 16.5,
+          speedRamp: 0.14,
+          rollSpeed: 3.9,
+          gateSpacing: 6.4,
+          gateRotSpeed: 0.35,
+          curveAmp: 0.011,
+          bpm: 136,
+          bolt: { depth: 2, jitter: 3.5, chaos: 0.3, flickerHz: 16 },
+          pal: {
+            bgOuter: '#030a18',
+            bgInner: '#082042',
+            wallA: [10, 26, 52],
+            wallB: [6, 17, 36],
+            rail: '#24b4ff',
+            gate: '#00e5ff',
+            gateGlow: '#0077ff',
+            gateCore: '#f0fbff',
+            orb: '#ffd166'
+          }
+        },
+        fast: {
+          label: 'FAST',
+          titleGlow: 'rgba(255, 42, 70, 0.7)',
+          baseSpeed: 11.2,
+          maxSpeed: 21.0,
+          speedRamp: 0.19,
+          rollSpeed: 4.5,
+          gateSpacing: 5.8,
+          gateRotSpeed: 0.72,
+          curveAmp: 0.015,
+          bpm: 148,
+          bolt: { depth: 2, jitter: 5.0, chaos: 0.65, flickerHz: 24 },
+          pal: {
+            bgOuter: '#140307',
+            bgInner: '#360812',
+            wallA: [36, 10, 20],
+            wallB: [22, 6, 13],
+            rail: '#ff425b',
+            gate: '#ff2442',
+            gateGlow: '#d90024',
+            gateCore: '#fff0f2',
+            orb: '#38f2ff'
+          }
+        },
+        extreme: {
+          label: 'EXTREME',
+          titleGlow: 'rgba(182, 61, 255, 0.72)',
+          baseSpeed: 14.0,
+          maxSpeed: 26.0,
+          speedRamp: 0.24,
+          rollSpeed: 5.1,
+          gateSpacing: 5.3,
+          gateRotSpeed: 1.15,
+          curveAmp: 0.019,
+          bpm: 160,
+          bolt: { depth: 3, jitter: 6.5, chaos: 0.92, flickerHz: 34 },
+          pal: {
+            bgOuter: '#0b0317',
+            bgInner: '#240947',
+            wallA: [28, 11, 52],
+            wallB: [17, 6, 34],
+            rail: '#c06bff',
+            gate: '#b83dff',
+            gateGlow: '#7b00ff',
+            gateCore: '#faf0ff',
+            orb: '#00f5d4'
+          }
+        }
+      };
+
+      // ============================================================
+      // Procedural Web Audio (Synth Beat + Gate Pass Bzzzt)
+      // ============================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = (() => { try { return localStorage.getItem('voltarcade_muted_v1') === '1'; } catch (_) { return false; } })();
+          this.bassNotes = [55, 55, 65.41, 73.42, 55, 55, 82.41, 73.42];
+        }
+
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return this.ctx;
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+        try { localStorage.setItem('voltarcade_muted_v1', this.muted ? '1' : '0'); } catch (_) {}
+          return this.muted;
+        }
+
+        playGateZap(diffKey) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const dur = 0.1;
+          const mult = diffKey === 'extreme' ? 1.3 : (diffKey === 'fast' ? 1.14 : 1.0);
+
+          const osc = ctx.createOscillator();
+          const mod = ctx.createOscillator();
+          const modG = ctx.createGain();
+          const bp = ctx.createBiquadFilter();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(195 * mult, now);
+          osc.frequency.exponentialRampToValueAtTime(95 * mult, now + dur);
+          mod.type = 'square';
+          mod.frequency.setValueAtTime(84 * mult, now);
+          modG.gain.setValueAtTime(135 * mult, now);
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(1850 * mult, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.105, now + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          mod.connect(modG).connect(osc.frequency);
+          osc.connect(bp).connect(g).connect(ctx.destination);
+          osc.start(now); mod.start(now);
+          osc.stop(now + dur + 0.01); mod.stop(now + dur + 0.01);
+        }
+
+        playMilestone() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [440, 554.37, 659.25, 880].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + i * 0.055);
+            g.gain.setValueAtTime(0.11, now + i * 0.055);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.24);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(now + i * 0.055);
+            osc.stop(now + i * 0.055 + 0.25);
+          });
+        }
+
+        playCrash() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(36, now + 0.42);
+          g.gain.setValueAtTime(0.17, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        }
+
+        playBeatStep(stepIndex) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          if (stepIndex % 4 === 0) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(132, now);
+            osc.frequency.exponentialRampToValueAtTime(38, now + 0.11);
+            g.gain.setValueAtTime(0.15, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.14);
+          }
+          if (stepIndex % 2 === 0) {
+            const note = this.bassNotes[Math.floor(stepIndex / 4) % this.bassNotes.length];
+            const osc = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(stepIndex % 4 === 2 ? note * 2 : note, now);
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(660, now);
+            filter.frequency.exponentialRampToValueAtTime(200, now + 0.1);
+            g.gain.setValueAtTime(0.06, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            osc.connect(filter).connect(g).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          }
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      const STORAGE_KEY = 'volttunnel_bests_v1';
+      let bestGates = { normal: 0, fast: 0, extreme: 0 };
+      try {
+        bestGates = { ...bestGates, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
+      } catch (_) {}
+      function saveBest() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bestGates)); } catch (_) {}
+      }
+
+      // DOM
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const mainTitle = document.getElementById('mainTitle');
+      const titleOverlay = document.getElementById('titleOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const hudMode = document.getElementById('hudMode');
+      const hudGates = document.getElementById('hudGates');
+      const hudBest = document.getElementById('hudBest');
+      const hudSpeed = document.getElementById('hudSpeed');
+      const milestoneBanner = document.getElementById('milestoneBanner');
+      const touchHint = document.getElementById('touchHint');
+      const goGates = document.getElementById('goGates');
+      const goSub = document.getElementById('goSub');
+      const goRecord = document.getElementById('goRecord');
+      const startBtn = document.getElementById('startBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const menuBtn = document.getElementById('menuBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const muteLabel = document.getElementById('muteLabel');
+    try { if (localStorage.getItem('voltarcade_muted_v1') === '1' && muteLabel) muteLabel.textContent = 'SFX OFF'; } catch (_) {}
+      const diffButtons = Array.from(document.querySelectorAll('.diff-btn'));
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let focal = 450;
+
+      let state = 'title';
+      let difficultyKey = 'normal';
+      let cfg = DIFFICULTIES[difficultyKey];
+
+      let elapsed = 0;
+      let ambientTime = 0;
+      let gameOverTime = 0;
+      let travelZ = 0;
+      let camRoll = 0;
+      let gatesCleared = 0;
+      let nextGateId = 1;
+
+      let beatAccum = 0;
+      let beatStep = 0;
+      let pulse = 0;
+      let orbZap = 0;
+      let flashAlpha = 0;
+      let shakeTime = 0;
+      let milestoneTimeout = null;
+
+      let gates = [];
+      let particles = [];
+      let speedLines = [];
+
+      const input = { keyLeft: false, keyRight: false, ptrLeft: false, ptrRight: false };
+      const activePointers = new Map();
+
+      function normAngle(a) {
+        a %= TAU;
+        return a < 0 ? a + TAU : a;
+      }
+
+      function hashSigned(n) {
+        const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+        return (x - Math.floor(x)) * 2 - 1;
+      }
+
+      function hexToRgb(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function rgbStr(rgb, a = 1) {
+        return a === 1 ? `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` : `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+      }
+
+      function getPalRgb() {
+        const p = cfg.pal;
+        return {
+          bgOuter: hexToRgb(p.bgOuter),
+          bgInner: hexToRgb(p.bgInner),
+          wallA: p.wallA,
+          wallB: p.wallB,
+          rail: hexToRgb(p.rail),
+          gate: hexToRgb(p.gate),
+          gateGlow: hexToRgb(p.gateGlow),
+          gateCore: hexToRgb(p.gateCore),
+          orb: hexToRgb(p.orb)
+        };
+      }
+
+      function initSpeedLines() {
+        speedLines = [];
+        for (let i = 0; i < 36; i++) {
+          speedLines.push({
+            angle: Math.random() * TAU,
+            z: 1.5 + Math.random() * (Z_FAR - 2)
+          });
+        }
+      }
+
+      function showMilestone(text) {
+        milestoneBanner.textContent = text;
+        milestoneBanner.classList.add('show');
+        clearTimeout(milestoneTimeout);
+        milestoneTimeout = setTimeout(() => milestoneBanner.classList.remove('show'), 1400);
+      }
+
+      function updateBestLabels() {
+        for (const k of Object.keys(DIFFICULTIES)) {
+          const el = document.getElementById(`best-${k}`);
+          if (el) el.textContent = `BEST ${bestGates[k]}`;
+        }
+        hudBest.textContent = `BEST ${bestGates[difficultyKey]}`;
+      }
+
+      function selectDifficulty(key) {
+        if (!DIFFICULTIES[key]) return;
+        difficultyKey = key;
+        cfg = DIFFICULTIES[key];
+        hudMode.textContent = cfg.label;
+        mainTitle.style.textShadow = `0 0 36px ${cfg.titleGlow}`;
+        diffButtons.forEach((b) => b.classList.toggle('active', b.dataset.diff === key));
+        updateBestLabels();
+      }
+
+      // ============================================================
+      // 3D Tunnel Projection with Smooth Rollercoaster Bending
+      // ============================================================
+      function getBend() {
+        const amp = cfg.curveAmp;
+        return {
+          bx: Math.sin(ambientTime * 0.42) * amp + Math.sin(ambientTime * 0.19) * amp * 0.5,
+          by: Math.cos(ambientTime * 0.31) * amp * 0.8
+        };
+      }
+
+      function projectTunnel(angle, r, z, bend) {
+        const cz = Math.max(0.18, z);
+        const a = angle - camRoll;
+        const wx = Math.cos(a) * r + bend.bx * cz * cz;
+        const wy = Math.sin(a) * r + bend.by * cz * cz;
+        const s = focal / cz;
+        return {
+          x: width * 0.5 + wx * s,
+          y: height * 0.5 + wy * s
+        };
+      }
+
+      // ============================================================
+      // Obstacle Gate Generator (Guaranteed Passable Angular Arcs)
+      // ============================================================
+      function spawnGate(zPos) {
+        const type = Math.floor(Math.random() * 5);
+        const base = Math.random() * TAU;
+        const rotDir = Math.random() < 0.5 ? 1 : -1;
+        const rotSpd = (Math.random() < 0.65 ? 1 : 0) * cfg.gateRotSpeed * (0.65 + Math.random() * 0.7) * rotDir;
+        let arcs = []; // array of [startAngle, spanAngle] blocked!
+
+        if (type === 0) {
+          // Half-wall (180° blocked, 180° open)
+          arcs = [[0, Math.PI]];
+        } else if (type === 1) {
+          // Arch doorway (220° blocked, 140° open doorway)
+          arcs = [[0, TAU * 0.61]];
+        } else if (type === 2) {
+          // Twin opposing blades (rotating propeller!)
+          arcs = [[0, Math.PI * 0.44], [Math.PI, Math.PI * 0.44]];
+        } else if (type === 3) {
+          // Triple turbine spokes
+          arcs = [
+            [0, TAU * 0.14],
+            [TAU / 3, TAU * 0.14],
+            [(TAU * 2) / 3, TAU * 0.14]
+          ];
+        } else {
+          // Narrower high-tension slit (250° blocked, 110° open)
+          arcs = [[0, TAU * 0.69]];
+        }
+
+        gates.push({
+          id: nextGateId++,
+          z: zPos,
+          angle: base,
+          rotSpeed: rotSpd,
+          arcs,
+          cleared: false
+        });
+      }
+
+      function startGame() {
+        sound.ensure();
+        cfg = DIFFICULTIES[difficultyKey];
+        state = 'playing';
+        elapsed = 0;
+        travelZ = 0;
+        camRoll = 0;
+        gatesCleared = 0;
+        beatAccum = 0;
+        beatStep = 0;
+        pulse = 0.8;
+        orbZap = 0;
+        flashAlpha = 0.28;
+        shakeTime = 0;
+        gates = [];
+        particles = [];
+
+        for (let z = 11; z <= Z_FAR + 6; z += cfg.gateSpacing) {
+          spawnGate(z);
+        }
+
+        activePointers.clear();
+        recomputePointers();
+        hudMode.textContent = cfg.label;
+        hudGates.textContent = '0';
+        hudSpeed.textContent = '1.0×';
+        updateBestLabels();
+
+        titleOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        touchHint.classList.add('visible');
+        setTimeout(() => touchHint.classList.remove('visible'), 2800);
+      }
+
+      function triggerGameOver() {
+        if (state !== 'playing') return;
+        state = 'gameover';
+        gameOverTime = performance.now();
+        sound.playCrash();
+        flashAlpha = 0.82;
+        shakeTime = 0.42;
+
+        const pal = getPalRgb();
+        const px = width * 0.5;
+        const py = height * 0.83;
+        for (let i = 0; i < 44; i++) {
+          const a = Math.random() * TAU;
+          const spd = 90 + Math.random() * 290;
+          particles.push({
+            x: px, y: py,
+            vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+            life: 0.45 + Math.random() * 0.45, maxLife: 0.9,
+            size: 2.2 + Math.random() * 3.5,
+            color: i % 2 === 0 ? '#ffffff' : rgbStr(pal.gate)
+          });
+        }
+
+        let isRec = false;
+        if (gatesCleared > bestGates[difficultyKey]) {
+          bestGates[difficultyKey] = gatesCleared;
+          saveBest();
+          isRec = true;
+        }
+        updateBestLabels();
+
+        goGates.textContent = String(gatesCleared);
+        goSub.textContent = `TIME: ${elapsed.toFixed(2)}s · ${cfg.label}`;
+        goRecord.textContent = isRec ? '★ NEW RECORD! ★' : `BEST: ${bestGates[difficultyKey]}`;
+        gameOverOverlay.classList.remove('hidden');
+        if (window.SparkadeScores) window.SparkadeScores.show({ game: 'warprush', score: gatesCleared, mode: difficultyKey, overlay: gameOverOverlay });
+      }
+
+      function backToMenu() {
+        state = 'title';
+        gameOverOverlay.classList.add('hidden');
+        titleOverlay.classList.remove('hidden');
+        updateBestLabels();
+      }
+
+      // ============================================================
+      // Resize & Input
+      // ============================================================
+      function handleResize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        focal = Math.min(width, height) * 0.56;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+      }
+      window.addEventListener('resize', handleResize);
+      handleResize();
+
+      function recomputePointers() {
+        let l = false, r = false;
+        activePointers.forEach((side) => { if (side === 'left') l = true; else r = true; });
+        input.ptrLeft = l;
+        input.ptrRight = r;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state !== 'playing') return;
+        sound.ensure();
+        activePointers.set(e.pointerId, e.clientX < width * 0.5 ? 'left' : 'right');
+        recomputePointers();
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, e.clientX < width * 0.5 ? 'left' : 'right');
+        recomputePointers();
+      });
+      const releasePtr = (e) => {
+        if (activePointers.has(e.pointerId)) {
+          activePointers.delete(e.pointerId);
+          recomputePointers();
+        }
+      };
+      window.addEventListener('pointerup', releasePtr);
+      window.addEventListener('pointercancel', releasePtr);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          input.keyLeft = true;
+          if (state === 'title') {
+            const ks = Object.keys(DIFFICULTIES);
+            selectDifficulty(ks[(ks.indexOf(difficultyKey) - 1 + ks.length) % ks.length]);
+          }
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          input.keyRight = true;
+          if (state === 'title') {
+            const ks = Object.keys(DIFFICULTIES);
+            selectDifficulty(ks[(ks.indexOf(difficultyKey) + 1) % ks.length]);
+          }
+        } else if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          if (state === 'title') startGame();
+          else if (state === 'gameover' && performance.now() - gameOverTime > 320) startGame();
+        } else if (e.code === 'Escape') {
+          if (state === 'gameover' || state === 'playing') backToMenu();
+        } else if (e.code === 'KeyM') {
+          const m = sound.toggleMute();
+          muteLabel.textContent = m ? 'SFX OFF' : 'SFX ON';
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.keyLeft = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.keyRight = false;
+      });
+      window.addEventListener('blur', () => {
+        input.keyLeft = input.keyRight = false;
+        activePointers.clear();
+        recomputePointers();
+      });
+
+      diffButtons.forEach((b) => b.addEventListener('click', () => selectDifficulty(b.dataset.diff)));
+      startBtn.addEventListener('click', startGame);
+      retryBtn.addEventListener('click', startGame);
+      menuBtn.addEventListener('click', backToMenu);
+      muteBtn.addEventListener('click', () => {
+        const m = sound.toggleMute();
+        muteLabel.textContent = m ? 'SFX OFF' : 'SFX ON';
+        muteBtn.blur();
+      });
+
+      // ============================================================
+      // Update
+      // ============================================================
+      function update(dt) {
+        ambientTime += dt;
+        pulse = Math.max(0, pulse - dt * 4.5);
+        orbZap = Math.max(0, orbZap - dt * 6.5);
+        flashAlpha = Math.max(0, flashAlpha - dt * 2.2);
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          p.vx *= 0.94; p.vy *= 0.94;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        const curSpeed = state === 'playing'
+          ? Math.min(cfg.maxSpeed, cfg.baseSpeed + elapsed * cfg.speedRamp)
+          : 5.5;
+
+        travelZ += curSpeed * dt;
+
+        for (let i = 0; i < speedLines.length; i++) {
+          const sl = speedLines[i];
+          sl.z -= curSpeed * 1.35 * dt;
+          if (sl.z < 0.8) {
+            sl.z = Z_FAR;
+            sl.angle = Math.random() * TAU;
+          }
+        }
+
+        if (state !== 'playing') {
+          camRoll += dt * 0.25;
+          return;
+        }
+
+        elapsed += dt;
+        hudSpeed.textContent = `${(curSpeed / cfg.baseSpeed).toFixed(1)}×`;
+
+        // Beat
+        const stepInterval = 60 / cfg.bpm / 4;
+        beatAccum += dt;
+        while (beatAccum >= stepInterval) {
+          beatAccum -= stepInterval;
+          sound.playBeatStep(beatStep);
+          if (beatStep % 4 === 0) pulse = 1.0;
+          beatStep++;
+        }
+
+        // Roll steering
+        const dir = (input.keyRight || input.ptrRight ? 1 : 0) - (input.keyLeft || input.ptrLeft ? 1 : 0);
+        camRoll = normAngle(camRoll + dir * cfg.rollSpeed * dt);
+
+        // Player sits at bottom of tunnel (angle = PI/2 in camera space -> PI/2 + camRoll in tunnel space)
+        const playerWorldAng = normAngle(Math.PI * 0.5 + camRoll);
+        const padAng = 0.08; // forgiving angular margin
+
+        let farthestZ = 0;
+        for (let i = gates.length - 1; i >= 0; i--) {
+          const g = gates[i];
+          const prevZ = g.z;
+          g.z -= curSpeed * dt;
+          g.angle = normAngle(g.angle + g.rotSpeed * dt);
+          if (g.z > farthestZ) farthestZ = g.z;
+
+          // Crossing player depth plane!
+          if (!g.cleared && prevZ >= Z_PLAYER && g.z < Z_PLAYER) {
+            let hit = false;
+            for (let a = 0; a < g.arcs.length; a++) {
+              const start = normAngle(g.angle + g.arcs[a][0]);
+              const span = g.arcs[a][1];
+              const rel = normAngle(playerWorldAng - start);
+              if (rel > padAng && rel < span - padAng) {
+                hit = true;
+                break;
+              }
+            }
+            if (hit) {
+              triggerGameOver();
+              return;
+            } else {
+              g.cleared = true;
+              gatesCleared++;
+              hudGates.textContent = String(gatesCleared);
+              orbZap = 1.0;
+              sound.playGateZap(difficultyKey);
+              if (gatesCleared % 25 === 0) {
+                sound.playMilestone();
+                flashAlpha = 0.4;
+                showMilestone(`${gatesCleared} GATES!`);
+              }
+            }
+          }
+
+          if (g.z < 0.25) gates.splice(i, 1);
+        }
+
+        if (farthestZ < Z_FAR + 2) {
+          const dynamicSpacing = cfg.gateSpacing * (0.95 + (curSpeed / cfg.baseSpeed) * 0.16);
+          spawnGate(Math.max(Z_FAR, farthestZ + dynamicSpacing));
+        }
+      }
+
+      // ============================================================
+      // Fractal Lightning Helpers
+      // ============================================================
+      function buildBoltPath(x0, y0, x1, y1, depth, jitter, seed, chaos) {
+        let pts = [[x0, y0], [x1, y1]];
+        let disp = jitter;
+        let s = seed;
+        const lvls = Math.max(1, Math.min(3, depth));
+        for (let d = 0; d < lvls; d++) {
+          const next = [pts[0]];
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], b = pts[i + 1];
+            const dx = b[0] - a[0], dy = b[1] - a[1];
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len, ny = dx / len;
+            s += 13.37;
+            const splitT = 0.5 + hashSigned(s) * (0.2 + chaos * 0.09);
+            s += 29.11;
+            const r = hashSigned(s);
+            const sign = r >= 0 ? 1 : -1;
+            const mag = Math.pow(Math.abs(r), 1.35 - chaos * 0.45);
+            const off = sign * mag * disp;
+            next.push([a[0] + dx * splitT + nx * off, a[1] + dy * splitT + ny * off]);
+            next.push(b);
+          }
+          pts = next;
+          disp *= (0.54 + chaos * 0.1);
+        }
+        return pts;
+      }
+
+      function strokeBolt(pts, glowRgb, bodyRgb, coreRgb, widthMult, alpha) {
+        const trace = () => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        };
+        ctx.lineJoin = 'miter';
+        ctx.miterLimit = 5;
+        ctx.lineCap = 'round';
+        trace(); ctx.strokeStyle = rgbStr(glowRgb, 0.22 * alpha); ctx.lineWidth = 8.5 * widthMult; ctx.stroke();
+        trace(); ctx.strokeStyle = rgbStr(bodyRgb, 0.88 * alpha); ctx.lineWidth = 2.8 * widthMult; ctx.stroke();
+        trace(); ctx.strokeStyle = rgbStr(coreRgb, 0.96 * alpha); ctx.lineWidth = 1.15 * widthMult; ctx.stroke();
+      }
+
+      // ============================================================
+      // 3D Tunnel Rendering (Back-to-Front Painter's Order!)
+      // ============================================================
+      function draw() {
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const pal = getPalRgb();
+        const bCfg = cfg.bolt;
+        const flickerTick = Math.floor(ambientTime * bCfg.flickerHz);
+        const bend = getBend();
+
+        ctx.fillStyle = rgbStr(pal.bgOuter);
+        ctx.fillRect(0, 0, width, height);
+
+        let sx = 0, sy = 0;
+        if (shakeTime > 0) {
+          const m = 11 * (shakeTime / 0.42);
+          sx = (Math.random() * 2 - 1) * m;
+          sy = (Math.random() * 2 - 1) * m;
+        }
+        ctx.translate(sx, sy);
+
+        // 1. Tunnel Rings from Z_FAR down to near camera
+        const phaseZ = travelZ % RING_STEP;
+        const numRings = Math.ceil(Z_FAR / RING_STEP);
+        const ringIndexBase = Math.floor(travelZ / RING_STEP);
+
+        // Pre-sort gates descending by z so we interleave them accurately into the tunnel rings!
+        const sortedGates = gates.slice().sort((a, b) => b.z - a.z);
+        let gatePtr = 0;
+
+        for (let rIdx = numRings; rIdx >= 0; rIdx--) {
+          const zNear = Math.max(0.4, rIdx * RING_STEP - phaseZ);
+          const zFar = zNear + RING_STEP;
+          const fog = Math.max(0, Math.min(1, 1 - zNear / Z_FAR));
+          if (fog <= 0.01) continue;
+
+          const worldRingId = ringIndexBase + rIdx;
+
+          // Draw tunnel facet quads for this depth slice
+          for (let s = 0; s < SIDES; s++) {
+            const a0 = s * SECTOR;
+            const a1 = (s + 1) * SECTOR;
+            const p00 = projectTunnel(a0, TUNNEL_R, zFar, bend);
+            const p10 = projectTunnel(a1, TUNNEL_R, zFar, bend);
+            const p11 = projectTunnel(a1, TUNNEL_R, zNear, bend);
+            const p01 = projectTunnel(a0, TUNNEL_R, zNear, bend);
+
+            const col = ((s + worldRingId) % 2 === 0) ? pal.wallA : pal.wallB;
+            const shade = 0.25 + fog * 0.95;
+            ctx.beginPath();
+            ctx.moveTo(p00.x, p00.y);
+            ctx.lineTo(p10.x, p10.y);
+            ctx.lineTo(p11.x, p11.y);
+            ctx.lineTo(p01.x, p01.y);
+            ctx.closePath();
+            ctx.fillStyle = `rgb(${Math.round(col[0] * shade)},${Math.round(col[1] * shade)},${Math.round(col[2] * shade)})`;
+            ctx.fill();
+
+            // Glowing longitudinal rail & ring seam
+            ctx.strokeStyle = rgbStr(pal.rail, (0.1 + pulse * 0.08) * fog);
+            ctx.lineWidth = 0.8 + fog * 1.1;
+            ctx.stroke();
+          }
+
+          // Draw any obstacle gates whose z falls inside [zNear, zFar] (perfect 3D depth sorting!)
+          while (gatePtr < sortedGates.length && sortedGates[gatePtr].z >= zNear) {
+            drawGate(sortedGates[gatePtr], pal, bCfg, flickerTick, bend);
+            gatePtr++;
+          }
+        }
+
+        while (gatePtr < sortedGates.length) {
+          drawGate(sortedGates[gatePtr], pal, bCfg, flickerTick, bend);
+          gatePtr++;
+        }
+
+        // Far horizon singularity glow
+        const horizonP = projectTunnel(0, 0, Z_FAR, bend);
+        const hGrad = ctx.createRadialGradient(horizonP.x, horizonP.y, 2, horizonP.x, horizonP.y, Math.min(width, height) * 0.22);
+        hGrad.addColorStop(0, '#02040a');
+        hGrad.addColorStop(0.55, rgbStr(pal.bgInner, 0.55));
+        hGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = hGrad;
+        ctx.beginPath();
+        ctx.arc(horizonP.x, horizonP.y, Math.min(width, height) * 0.22, 0, TAU);
+        ctx.fill();
+
+        // 2. Warp Speed Energy Streaks
+        for (let i = 0; i < speedLines.length; i++) {
+          const sl = speedLines[i];
+          const p0 = projectTunnel(sl.angle, TUNNEL_R * 0.88, sl.z, bend);
+          const p1 = projectTunnel(sl.angle, TUNNEL_R * 0.88, Math.max(0.4, sl.z - 1.2), bend);
+          const a = Math.max(0, 1 - sl.z / Z_FAR) * 0.45;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = rgbStr(pal.gateCore, a);
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+
+        // 3. Player Glowing Glider Orb at Bottom of Tunnel
+        if (state === 'playing') {
+          const orbPos = projectTunnel(Math.PI * 0.5 + camRoll, TUNNEL_R * 0.84, Z_PLAYER, bend);
+          const glowR = 24 + pulse * 5 + orbZap * 14;
+          const g = ctx.createRadialGradient(orbPos.x, orbPos.y, 2, orbPos.x, orbPos.y, glowR);
+          g.addColorStop(0, rgbStr(pal.orb, 0.96));
+          g.addColorStop(0.45, rgbStr(pal.orb, 0.35));
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(orbPos.x, orbPos.y, glowR, 0, TAU);
+          ctx.fill();
+
+          if (orbZap > 0.05) {
+            for (let k = 0; k < 2; k++) {
+              const ang = (k === 0 ? 0 : Math.PI) + hashSigned(flickerTick * 9 + k * 19) * 0.5;
+              const lenS = 22 + orbZap * 16;
+              const zPts = buildBoltPath(orbPos.x, orbPos.y, orbPos.x + Math.cos(ang) * lenS, orbPos.y + Math.sin(ang) * lenS, 2, 6, flickerTick * 13 + k * 23, 0.8);
+              strokeBolt(zPts, pal.gateGlow, pal.orb, [255, 255, 255], 0.45, orbZap);
+            }
+          }
+
+          ctx.beginPath();
+          ctx.arc(orbPos.x, orbPos.y, 9.5, 0, TAU);
+          ctx.fillStyle = rgbStr(pal.orb);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(orbPos.x, orbPos.y, 4.8, 0, TAU);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+
+        // Particles
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, TAU);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        if (flashAlpha > 0.008) {
+          ctx.fillStyle = `rgba(235, 248, 255, ${flashAlpha})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        ctx.restore();
+      }
+
+      function drawGate(gate, pal, bCfg, flickerTick, bend) {
+        if (gate.z < 0.35 || gate.z > Z_FAR) return;
+        const fog = Math.max(0, Math.min(1, 1 - gate.z / Z_FAR));
+        const rOuter = TUNNEL_R;
+        const rInner = TUNNEL_R * 0.42;
+
+        for (let a = 0; a < gate.arcs.length; a++) {
+          const startA = gate.angle + gate.arcs[a][0];
+          const span = gate.arcs[a][1];
+          const segs = Math.max(4, Math.ceil(span / (TAU / 18)));
+
+          // Translucent glowing plasma barrier wedge
+          ctx.beginPath();
+          for (let i = 0; i <= segs; i++) {
+            const ang = startA + (span * i) / segs;
+            const p = projectTunnel(ang, rOuter, gate.z, bend);
+            if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+          }
+          for (let i = segs; i >= 0; i--) {
+            const ang = startA + (span * i) / segs;
+            const p = projectTunnel(ang, rInner, gate.z, bend);
+            ctx.lineTo(p.x, p.y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = rgbStr(pal.gateGlow, 0.34 * fog);
+          ctx.fill();
+          ctx.strokeStyle = rgbStr(pal.gate, 0.78 * fog);
+          ctx.lineWidth = 1.5 + fog * 1.5;
+          ctx.stroke();
+
+          // Crackling fractal lightning along the two radial gate edges!
+          if (fog > 0.18) {
+            const scaleW = 0.45 + fog * 0.65;
+            [startA, startA + span].forEach((edgeA, idxEdge) => {
+              const pIn = projectTunnel(edgeA, rInner, gate.z, bend);
+              const pOut = projectTunnel(edgeA, rOuter, gate.z, bend);
+              const pts = buildBoltPath(pIn.x, pIn.y, pOut.x, pOut.y, bCfg.depth, bCfg.jitter * fog, gate.id * 31 + a * 17 + idxEdge * 7 + flickerTick * 11, bCfg.chaos);
+              strokeBolt(pts, pal.gateGlow, pal.gate, pal.gateCore, scaleW, fog);
+            });
+          }
+        }
+      }
+
+      initSpeedLines();
+      selectDifficulty('normal');
+
+      let lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

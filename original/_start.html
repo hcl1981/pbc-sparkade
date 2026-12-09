@@ -1,0 +1,2701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>SPARKADE — High-Voltage Arcade Collection</title>
+<style>
+  :root {
+    --bg: #03060e;
+    --accent: #22b8ff;
+    --accent-bright: #a6ecff;
+    --accent-glow: rgba(34, 184, 255, 0.48);
+    --accent-soft: rgba(34, 184, 255, 0.14);
+    --panel: rgba(8, 14, 28, 0.88);
+    --card-bg: rgba(7, 12, 24, 0.9);
+    --text: #eaf6ff;
+    --muted: #7c97b8;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+
+  canvas#bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+  canvas#frame-fx {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  /* Authentic In-Game Skewed Futuristic HUD */
+  #hud {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 15;
+  }
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .hud-box {
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 14px var(--accent-glow), inset 0 0 10px rgba(255,255,255,0.04);
+    padding: 5px 12px;
+    transform: skewX(-12deg);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .hud-box > div { transform: skewX(12deg); }
+  .hud-label {
+    font-size: 9px;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .hud-val {
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    color: #fff;
+    text-shadow: 0 0 10px var(--accent-glow);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .hud-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    color: var(--text);
+    padding: 7px 12px;
+    transform: skewX(-12deg);
+    font-weight: 900;
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    box-shadow: 0 0 12px var(--accent-glow);
+    transition: transform 0.12s, background 0.15s, color 0.15s;
+  }
+  .hud-btn.primary {
+    background: var(--accent);
+    color: #030712;
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  .hud-btn span { display: inline-block; transform: skewX(12deg); }
+  .hud-btn:hover { filter: brightness(1.12); }
+  .hud-btn:active { transform: skewX(-12deg) scale(0.94); }
+
+  .wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: max(76px, calc(env(safe-area-inset-top) + 66px)) 16px max(48px, env(safe-area-inset-bottom));
+  }
+
+  /* Hero Command Card (matches in-game start overlay cards!) */
+  header.hero {
+    max-width: 680px;
+    margin: 0 auto 28px;
+    background: var(--card-bg);
+    border: 1.5px solid rgba(255,255,255,0.14);
+    box-shadow: 0 0 36px var(--accent-glow), inset 0 0 24px rgba(255,255,255,0.03);
+    padding: 22px 20px 18px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  header.hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, transparent 45%);
+    pointer-events: none;
+  }
+
+  h1.logo {
+    font-size: clamp(34px, 8vw, 56px);
+    font-weight: 950;
+    font-style: italic;
+    letter-spacing: clamp(4px, 1.1vw, 7px);
+    color: #fff;
+    text-shadow: 0 0 16px var(--accent), 0 0 38px var(--accent);
+    line-height: 1.04;
+    margin-bottom: 4px;
+  }
+  canvas#hero-bolt {
+    display: block;
+    width: min(460px, 94%);
+    height: 22px;
+    margin: 0 auto 6px;
+  }
+  .tagline {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+    font-weight: 700;
+    margin-bottom: 0;
+  }
+
+  /* Game Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 20px;
+  }
+
+  /* Sharp In-Game Style Cards (framed live by fractal lightning bolts on #frame-fx!) */
+  a.game-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: inherit;
+    background: var(--card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.62), inset 0 0 22px rgba(255,255,255,0.025);
+    transition: transform 0.16s ease, box-shadow 0.18s ease;
+    overflow: hidden;
+  }
+  a.game-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.055) 0%, transparent 42%);
+    pointer-events: none;
+    z-index: 2;
+  }
+  a.game-card:hover, a.game-card:focus-visible {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.7), 0 0 30px var(--accent-glow);
+    outline: none;
+  }
+  a.game-card:active {
+    transform: translateY(-1px) scale(0.985);
+  }
+
+  .card-inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  /* Live Mini-Preview Monitor */
+  .preview-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 8.2;
+    background: #02050c;
+    overflow: hidden;
+    border-bottom: 1.5px solid var(--accent);
+  }
+  canvas.preview-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Card Body */
+  .card-body {
+    padding: 13px 15px 14px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .game-name {
+    font-size: 22px;
+    font-weight: 950;
+    font-style: italic;
+    letter-spacing: 2.2px;
+    color: #fff;
+    text-shadow: 0 0 12px var(--accent), 0 0 24px var(--accent-glow);
+    line-height: 1.08;
+  }
+  .game-sub {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+  }
+  /* Per-Card Difficulty Indicator (auto-cycling, non-interactive) */
+  .cs-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 2px 0 6px;
+    pointer-events: none;
+  }
+  .cs-tab {
+    position: relative;
+    display: block;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--muted);
+    padding: 4px 4px;
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    transition: background 0.18s, color 0.18s, border-color 0.18s;
+  }
+  .cs-tab[data-mode="normal"].active {
+    background: rgba(34, 184, 255, 0.18);
+    border-color: #22b8ff;
+    color: #a6ecff;
+  }
+  .cs-tab[data-mode="fast"].active {
+    background: rgba(255, 42, 70, 0.2);
+    border-color: #ff2a46;
+    color: #ffb0bc;
+  }
+  .cs-tab[data-mode="extreme"].active {
+    background: rgba(182, 61, 255, 0.22);
+    border-color: #b63dff;
+    color: #ecc2ff;
+  }
+  .cs-tab.has-scores::after {
+    content: "";
+    display: inline-block;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    margin-left: 4px;
+    vertical-align: middle;
+    background: currentColor;
+    opacity: 0.9;
+  }
+
+  @keyframes csSwap {
+    from { opacity: 0.18; transform: translateY(4px); }
+    to   { opacity: 1;    transform: translateY(0); }
+  }
+  .card-scores.cs-anim {
+    animation: csSwap 0.28s ease-out;
+  }
+
+  .card-scores {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 12px;
+    flex: 1;
+    min-height: 76px;
+    justify-content: center;
+  }
+  .cs-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 8px;
+    background: rgba(255, 255, 255, 0.038);
+    border-left: 2px solid rgba(34, 184, 255, 0.55);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .card-scores[data-mode="fast"] .cs-row { border-left-color: rgba(255, 42, 70, 0.6); }
+  .card-scores[data-mode="extreme"] .cs-row { border-left-color: rgba(182, 61, 255, 0.65); }
+  .cs-row.rank-1 {
+    background: rgba(34, 184, 255, 0.12);
+    border-left-color: #ffe14d !important;
+  }
+  .card-scores[data-mode="fast"] .cs-row.rank-1 { background: rgba(255, 42, 70, 0.13); }
+  .card-scores[data-mode="extreme"] .cs-row.rank-1 { background: rgba(182, 61, 255, 0.14); }
+  .cs-rank {
+    font-weight: 900;
+    font-size: 10.5px;
+    width: 20px;
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+  .cs-row.rank-1 .cs-rank {
+    color: #ffe14d;
+    text-shadow: 0 0 8px rgba(255, 225, 77, 0.55);
+  }
+  .cs-name {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    color: #fff;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cs-val {
+    font-weight: 800;
+    color: var(--accent-bright);
+    white-space: nowrap;
+  }
+  .cs-mode {
+    font-size: 9px;
+    opacity: 0.65;
+    margin-left: 4px;
+    color: var(--muted);
+  }
+  .cs-empty {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 1.1px;
+    color: var(--muted);
+    text-align: center;
+    padding: 12px 6px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px dashed rgba(124, 151, 184, 0.28);
+    text-transform: uppercase;
+  }
+
+  .card-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .best-pill {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .best-pill strong {
+    color: #fff;
+    text-shadow: 0 0 8px var(--accent-glow);
+  }
+  .best-pill.unplayed strong {
+    color: var(--muted);
+    font-weight: 700;
+    text-shadow: none;
+  }
+  .play-chip {
+    background: var(--accent);
+    border: none;
+    color: #030712;
+    font-size: 11px;
+    font-weight: 950;
+    letter-spacing: 2px;
+    padding: 7px 14px;
+    transform: skewX(-12deg);
+    box-shadow: 0 0 16px var(--accent-glow);
+    transition: filter 0.14s, transform 0.12s;
+  }
+  .play-chip span { display: inline-block; transform: skewX(12deg); }
+  a.game-card:hover .play-chip {
+    filter: brightness(1.16);
+    transform: skewX(-12deg) scale(1.04);
+  }
+
+  footer {
+    text-align: center;
+    margin-top: 38px;
+    font-size: 10.5px;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    color: rgba(130, 156, 185, 0.62);
+    font-weight: 700;
+  }
+
+  @media (max-width: 560px) {
+    #hud { left: 8px; right: 8px; gap: 5px; }
+    .hud-group { gap: 5px; }
+    .hud-box { padding: 4px 8px; }
+    .hud-label { font-size: 8px; letter-spacing: 1.2px; }
+    .hud-val { font-size: 14px; }
+    .hud-btn { padding: 6px 8px; font-size: 10px; letter-spacing: 0.9px; }
+    .wrap { padding-top: max(70px, calc(env(safe-area-inset-top) + 62px)); }
+    .grid { grid-template-columns: 1fr; gap: 18px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<canvas id="frame-fx"></canvas>
+
+<!-- In-Game Style Fixed HUD -->
+<div id="hud">
+  <div class="hud-group">
+    <div class="hud-box">
+      <div><div class="hud-label">GAMES</div><div class="hud-val" id="sum-count">16</div></div>
+    </div>
+    <div class="hud-box">
+      <div><div class="hud-label">PLAYED</div><div class="hud-val" id="sum-played">0 / 16</div></div>
+    </div>
+  </div>
+  <div class="hud-group">
+    <button class="hud-btn" id="btn-mute"><span>SFX ON</span></button>
+    <button class="hud-btn primary" id="btn-random"><span>⚡ RANDOM</span></button>
+  </div>
+</div>
+
+<div class="wrap">
+  <header class="hero" id="hero-panel">
+    <h1 class="logo">SPARKADE</h1>
+    <canvas id="hero-bolt"></canvas>
+    <p class="tagline">HIGH-VOLTAGE ARCADE COLLECTION · SPARKADE.DE</p>
+  </header>
+
+  <main class="grid" id="game-grid"></main>
+
+  <footer>SPARKADE.DE · 16 HIGH-VOLTAGE ARCADE GAMES · LIVE SERVER HIGHSCORES</footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const THEMES = {
+    normal: {
+      label: 'NORMAL',
+      accent: '#22b8ff',
+      bright: '#a6ecff',
+      glow: 'rgba(34, 184, 255, 0.48)',
+      soft: 'rgba(34, 184, 255, 0.14)',
+      bgInner: '#0a1e3d',
+      bgOuter: '#03060e',
+      jagged: 1.0,
+      boltRate: 13
+    },
+    fast: {
+      label: 'FAST',
+      accent: '#ff2a46',
+      bright: '#ffb0bc',
+      glow: 'rgba(255, 42, 70, 0.5)',
+      soft: 'rgba(255, 42, 70, 0.15)',
+      bgInner: '#2b0915',
+      bgOuter: '#080205',
+      jagged: 1.45,
+      boltRate: 18
+    },
+    extreme: {
+      label: 'EXTREME',
+      accent: '#b63dff',
+      bright: '#ecc2ff',
+      glow: 'rgba(182, 61, 255, 0.55)',
+      soft: 'rgba(182, 61, 255, 0.16)',
+      bgInner: '#1f0936',
+      bgOuter: '#06020b',
+      jagged: 1.9,
+      boltRate: 24
+    }
+  };
+
+  const GAMES = [
+    {
+      id: 'zyklo',
+      name: 'ZYKLO',
+      sub: 'HEXAGON DODGER',
+      slug: 'zyklo',
+      url: './zyklo/',
+      genre: 'REFLEX',
+      cat: 'reflex',
+      storageKey: 'zyklo_volt_bests_v1',
+      formatBest: (v) => v.toFixed(2) + 's'
+    },
+    {
+      id: 'voltcut',
+      name: 'PLASMACUT',
+      sub: 'PLASMA SLICER',
+      slug: 'plasmacut',
+      url: './plasmacut/',
+      genre: 'TERRITORY',
+      cat: 'classic',
+      storageKey: 'voltcut_bests_v2',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'voltmaze',
+      name: 'ORBITAX',
+      sub: 'POLAR LABYRINTH',
+      slug: 'orbitax',
+      url: './orbitax/',
+      genre: 'MAZE',
+      cat: 'reflex',
+      storageKey: 'voltmaze_bests_v1',
+      formatBest: (v) => Math.floor(v) + ' RINGS'
+    },
+    {
+      id: 'volthop',
+      name: 'VOLTHOP',
+      sub: 'ISOMETRIC 3D',
+      slug: 'volthop',
+      url: './volthop/',
+      genre: 'HOPPER',
+      cat: 'action',
+      storageKey: 'volthop_bests_v1',
+      formatBest: (v) => Math.floor(v) + ' STEPS'
+    },
+    {
+      id: 'voltswing',
+      name: 'SLINGZ',
+      sub: 'ARC GRAPPLE',
+      slug: 'slingz',
+      url: './slingz/',
+      genre: 'PHYSICS',
+      cat: 'action',
+      storageKey: 'voltswing_bests_v1',
+      formatBest: (v) => Math.floor(v) + 'm'
+    },
+    {
+      id: 'volttunnel',
+      name: 'WARPRUSH',
+      sub: '3D NEON TUNNEL',
+      slug: 'warprush',
+      url: './warprush/',
+      genre: 'TUNNEL',
+      cat: 'reflex',
+      storageKey: 'volttunnel_bests_v1',
+      formatBest: (v) => Math.floor(v) + ' GATES'
+    },
+    {
+      id: 'voltbreak',
+      name: 'ZAPBRICK',
+      sub: 'ARC BREAKER',
+      slug: 'zapbrick',
+      url: './zapbrick/',
+      genre: 'BREAKER',
+      cat: 'classic',
+      storageKey: 'voltbreak_bests_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'voltdefense',
+      name: 'BASTION Z',
+      sub: '360° ARC CORE',
+      slug: 'bastionz',
+      url: './bastionz/',
+      genre: 'DEFENSE',
+      cat: 'action',
+      storageKey: 'voltdefense_bests_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'voltchomp',
+      name: 'NEONBITE',
+      sub: 'MAZE CHASER',
+      slug: 'neonbite',
+      url: './neonbite/',
+      genre: 'CHASER',
+      cat: 'classic',
+      storageKey: 'voltchomp_best_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'voltviper',
+      name: 'SERPEX',
+      sub: 'NEON SNAKE',
+      slug: 'serpex',
+      url: './serpex/',
+      genre: 'SNAKE',
+      cat: 'classic',
+      storageKey: 'voltviper_best_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'voltecho',
+      name: 'SYNAPSE',
+      sub: 'PATTERN SEQUENCE',
+      slug: 'synapse',
+      url: './synapse/',
+      genre: 'PATTERN',
+      cat: 'reflex',
+      storageKey: 'voltecho_bests_v1',
+      formatBest: (v) => Math.floor(v) + ' STEPS'
+    },
+    {
+      id: 'voltpair',
+      name: 'FLUXPAIR',
+      sub: 'ASYNC PAIR MATRIX',
+      slug: 'fluxpair',
+      url: './fluxpair/',
+      genre: 'PATTERN',
+      cat: 'classic',
+      storageKey: 'voltpair_bests_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'voltslope',
+      name: 'NEONDRIFT',
+      sub: '3D BALL ROLLER',
+      slug: 'neondrift',
+      url: './neondrift/',
+      genre: '3D SLOPE',
+      cat: 'reflex',
+      storageKey: 'voltslope_bests_v1',
+      formatBest: (v) => Math.floor(v) + 'm'
+    },
+    {
+      id: 'voltstar',
+      name: 'VECTORJET',
+      sub: '3D RAIL SHOOTER',
+      slug: 'vectorjet',
+      url: './vectorjet/',
+      genre: '3D SHOOTER',
+      cat: 'action',
+      storageKey: 'voltstar_bests_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'voltlink',
+      name: 'DRAINLINE',
+      sub: 'CIRCUIT ROUTING',
+      slug: 'drainline',
+      url: './drainline/',
+      genre: 'STRATEGY',
+      cat: 'strategy',
+      storageKey: 'voltlink_bests_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'volthex',
+      name: 'CONQUERX',
+      sub: 'HEX TERRITORY',
+      slug: 'conquerx',
+      url: './conquerx/',
+      genre: 'STRATEGY',
+      cat: 'strategy',
+      storageKey: 'volthex_bests_v1',
+      formatBest: (v) => Math.floor(v) + ' WINS'
+    }
+  ];
+
+  let currentThemeKey = 'normal';
+  let theme = THEMES.normal;
+
+  const gridEl = document.getElementById('game-grid');
+  const sumCount = document.getElementById('sum-count');
+  const sumPlayed = document.getElementById('sum-played');
+
+  // Preview registry
+  const previews = [];
+
+  // Global SFX mute synced with all 16 games via localStorage!
+  const MUTE_KEY = 'voltarcade_muted_v1';
+  let audioCtx = null;
+  let muted = false;
+  const btnMute = document.getElementById('btn-mute');
+
+  function syncMuteFromStorage() {
+    try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (_) { muted = false; }
+    if (btnMute) btnMute.querySelector('span').textContent = muted ? 'SFX OFF' : 'SFX ON';
+  }
+  syncMuteFromStorage();
+
+  if (btnMute) {
+    btnMute.addEventListener('click', () => {
+      muted = !muted;
+      try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (_) {}
+      btnMute.querySelector('span').textContent = muted ? 'SFX OFF' : 'SFX ON';
+      if (!muted) playUiZap(1.2);
+    });
+  }
+  function playUiZap(pitch = 1.0) {
+    if (muted) return;
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(480 * pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(190 * pitch, now + 0.065);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } catch (_) {}
+  }
+
+  const MODES = ['normal', 'fast', 'extreme'];
+  let serverScores = null;
+  let serverOffline = false;
+  const cardModes = Object.create(null);
+  GAMES.forEach((g, idx) => { cardModes[g.slug] = MODES[idx % MODES.length]; });
+
+  function readLocalBests(game) {
+    try {
+      const raw = localStorage.getItem(game.storageKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function hasAnyLocalBest(game) {
+    const parsed = readLocalBests(game);
+    if (!parsed) return false;
+    for (const mKey of MODES) {
+      const val = Number(parsed[mKey]);
+      if (isFinite(val) && val > 0) return true;
+    }
+    return false;
+  }
+
+  function readBestForMode(game, modeKey) {
+    const parsed = readLocalBests(game);
+    if (!parsed) return 0;
+    const val = Number(parsed[modeKey]);
+    return (isFinite(val) && val > 0) ? val : 0;
+  }
+
+  function updateCardBestPill(g) {
+    const card = gridEl.querySelector(`.game-card[data-id="${g.id}"]`);
+    if (!card) return;
+    const pill = card.querySelector('.best-pill');
+    const mKey = cardModes[g.slug] || 'normal';
+    const val = readBestForMode(g, mKey);
+    if (val > 0) {
+      pill.classList.remove('unplayed');
+      pill.innerHTML = `YOU: <strong>${g.formatBest(val)}</strong>`;
+    } else {
+      pill.classList.add('unplayed');
+      pill.innerHTML = `YOU: <strong>—</strong>`;
+    }
+  }
+
+  function renderCardScores(g, animate = false) {
+    const card = gridEl.querySelector(`.game-card[data-id="${g.id}"]`);
+    if (!card) return;
+    const mKey = cardModes[g.slug] || 'normal';
+    const ul = card.querySelector('.card-scores');
+    const gameBuckets = serverScores && serverScores[g.slug];
+
+    card.querySelectorAll('.cs-tab').forEach((btn) => {
+      const bm = btn.dataset.mode;
+      btn.classList.toggle('active', bm === mKey);
+      const count = (gameBuckets && Array.isArray(gameBuckets[bm])) ? gameBuckets[bm].length : 0;
+      btn.classList.toggle('has-scores', count > 0);
+    });
+
+    updateCardBestPill(g);
+    ul.dataset.mode = mKey;
+    if (animate) {
+      ul.classList.remove('cs-anim');
+      void ul.offsetWidth;
+      ul.classList.add('cs-anim');
+    }
+
+    if (serverOffline) {
+      ul.innerHTML = '<li class="cs-empty">HIGHSCORES OFFLINE</li>';
+      return;
+    }
+    if (!serverScores) {
+      ul.innerHTML = '<li class="cs-empty">LOADING SCORES…</li>';
+      return;
+    }
+
+    const rows = (gameBuckets && Array.isArray(gameBuckets[mKey])) ? gameBuckets[mKey].slice(0, 3) : [];
+    ul.innerHTML = '';
+    if (rows.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'cs-empty';
+      li.textContent = `NO ${mKey.toUpperCase()} SCORES — BE #1!`;
+      ul.appendChild(li);
+      return;
+    }
+    rows.forEach((row, i) => {
+      const li = document.createElement('li');
+      li.className = 'cs-row' + (i === 0 ? ' rank-1' : '');
+
+      const rank = document.createElement('span');
+      rank.className = 'cs-rank';
+      rank.textContent = '#' + (i + 1);
+
+      const name = document.createElement('span');
+      name.className = 'cs-name';
+      name.textContent = row.name || 'PLAYER';
+
+      const val = document.createElement('span');
+      val.className = 'cs-val';
+      val.textContent = g.formatBest(Number(row.score) || 0);
+
+      li.appendChild(rank);
+      li.appendChild(name);
+      li.appendChild(val);
+      ul.appendChild(li);
+    });
+  }
+
+  function renderCards() {
+    gridEl.innerHTML = '';
+    previews.length = 0;
+
+    GAMES.forEach((g, idx) => {
+      const a = document.createElement('a');
+      a.className = 'game-card';
+      a.href = g.url;
+      a.dataset.id = g.id;
+      a.style.setProperty('--delay', (-idx * 0.55).toFixed(2) + 's');
+      const initMode = cardModes[g.slug] || 'normal';
+      a.innerHTML = `
+        <div class="card-inner">
+          <div class="preview-wrap">
+            <canvas class="preview-canvas" width="400" height="205"></canvas>
+          </div>
+          <div class="card-body">
+            <div class="title-row">
+              <div class="game-name">${g.name}</div>
+              <div class="game-sub">${g.sub}</div>
+            </div>
+            <div class="cs-tabs">
+              <span class="cs-tab${initMode === 'normal' ? ' active' : ''}" data-mode="normal">NORMAL</span>
+              <span class="cs-tab${initMode === 'fast' ? ' active' : ''}" data-mode="fast">FAST</span>
+              <span class="cs-tab${initMode === 'extreme' ? ' active' : ''}" data-mode="extreme">EXTREME</span>
+            </div>
+            <ul class="card-scores" data-scores-for="${g.slug}" data-mode="${initMode}"><li class="cs-empty">LOADING SCORES…</li></ul>
+            <div class="card-foot">
+              <div class="best-pill" data-best-for="${g.id}">YOU: <strong>—</strong></div>
+              <div class="play-chip"><span>PLAY ⚡</span></div>
+            </div>
+          </div>
+        </div>
+      `;
+      const pCanvas = a.querySelector('canvas.preview-canvas');
+      const pCtx = pCanvas.getContext('2d', { alpha: false });
+      const cyclePeriod = 3.5 + ((idx * 7 + 3) % 11) * 0.21;
+      const rec = {
+        id: g.id,
+        game: g,
+        el: a,
+        canvas: pCanvas,
+        ctx: pCtx,
+        hovered: false,
+        t: idx * 1.37,
+        sim: null,
+        cyclePeriod,
+        cycleTimer: 1.6 + Math.random() * 3.8
+      };
+      a.addEventListener('pointerenter', () => { rec.hovered = true; });
+      a.addEventListener('pointerleave', () => { rec.hovered = false; });
+      a.addEventListener('click', () => playUiZap(1.35));
+      previews.push(rec);
+      gridEl.appendChild(a);
+    });
+    refreshStats();
+  }
+
+  function refreshStats() {
+    let played = 0;
+
+    for (const g of GAMES) {
+      if (hasAnyLocalBest(g)) played++;
+      updateCardBestPill(g);
+    }
+    sumCount.textContent = GAMES.length;
+    sumPlayed.textContent = `${played} / ${GAMES.length}`;
+  }
+
+  async function refreshServerScores() {
+    try {
+      const res = await fetch('./api/scores.php', { cache: 'no-store' });
+      const data = await res.json();
+      if (!data || !data.ok || !data.scores) throw new Error('bad_response');
+      serverScores = data.scores;
+      serverOffline = false;
+      for (const g of GAMES) renderCardScores(g);
+    } catch (_) {
+      serverOffline = true;
+      for (const g of GAMES) renderCardScores(g);
+    }
+  }
+
+
+  document.getElementById('btn-random').addEventListener('click', () => {
+    playUiZap(1.6);
+    const pick = GAMES[Math.floor(Math.random() * GAMES.length)] || GAMES[0];
+    setTimeout(() => { window.location.href = pick.url; }, 110);
+  });
+
+  // ============================================================
+  // Shared Fractal Lightning Utilities (60 FPS, zero shadowBlur)
+  // ============================================================
+  function buildBolt(x1, y1, x2, y2, jag, steps, seed) {
+    const pts = [{ x: x1, y: y1 }];
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const env = Math.sin(t * Math.PI);
+      const r = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+      const n = (r - Math.floor(r)) * 2 - 1;
+      pts.push({ x: x1 + dx * t + nx * n * jag * env, y: y1 + dy * t + ny * n * jag * env });
+    }
+    pts.push({ x: x2, y: y2 });
+    return pts;
+  }
+
+  function strokeBoltOn(c, pts, color, bright, coreW, alpha = 1) {
+    if (pts.length < 2) return;
+    c.save();
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const trace = () => {
+      c.beginPath();
+      c.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+      c.stroke();
+    };
+    c.globalAlpha = 0.24 * alpha; c.strokeStyle = color; c.lineWidth = coreW * 4.4; trace();
+    c.globalAlpha = 0.65 * alpha; c.strokeStyle = color; c.lineWidth = coreW * 2.0; trace();
+    c.globalAlpha = 0.96 * alpha; c.strokeStyle = bright; c.lineWidth = coreW; trace();
+    c.restore();
+  }
+
+  // ============================================================
+  // Authentic Live Mini-Game Previews (real gameplay action!)
+  // ============================================================
+  function drawMiniPreview(rec, dt, tick) {
+    const c = rec.ctx;
+    const W = 400, H = 205;
+    const cx = W * 0.5, cy = H * 0.5;
+    const col = theme.accent;
+    const brt = theme.bright;
+    const jag = theme.jagged;
+    const simDt = dt * (rec.hovered ? 1.32 : 1.0);
+    rec.t += simDt;
+    const tt = rec.t;
+    const TAU = Math.PI * 2;
+
+    // Deep recessed monitor backdrop
+    const bg = c.createRadialGradient(cx, cy, 10, cx, cy, W * 0.62);
+    bg.addColorStop(0, theme.bgInner);
+    bg.addColorStop(1, '#02050c');
+    c.fillStyle = bg;
+    c.fillRect(0, 0, W, H);
+
+    switch (rec.id) {
+      case 'zyklo': {
+        // Real ZYKLO gameplay: incoming fractal walls pass player at distSteps === 0.49; orb waits centered in the exact opening as each wall passes, fires a gap-clear zap, then glides cleanly into the next gap!
+        const rot = tt * 0.48 + Math.sin(tt * 0.35) * 0.25;
+        const pulse = 1 + 0.04 * Math.sin(tt * 7);
+        c.save();
+        c.translate(cx, cy);
+        c.scale(pulse, pulse);
+
+        for (let s = 0; s < 6; s++) {
+          const a1 = rot + (s * TAU) / 6;
+          const a2 = rot + ((s + 1) * TAU) / 6;
+          c.fillStyle = s % 2 === 0 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.16)';
+          c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a1) * 260, Math.sin(a1) * 260); c.lineTo(Math.cos(a2) * 260, Math.sin(a2) * 260); c.closePath(); c.fill();
+          c.strokeStyle = theme.glow; c.globalAlpha = 0.14; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a1) * 260, Math.sin(a1) * 260); c.stroke();
+          c.globalAlpha = 1;
+        }
+
+        const waveClock = tt * 1.15;
+        const baseWave = Math.floor(waveClock);
+        const seq = [0, 1, 2, 1, 0, 5, 4, 5];
+        const gapOf = (wId) => seq[((wId % seq.length) + seq.length) % seq.length];
+
+        for (let offset = 0; offset < 4; offset++) {
+          const wId = baseWave + offset;
+          const distSteps = wId - waveClock;
+          const prog = 1 - distSteps / 4;
+          if (prog <= 0.02 || prog >= 1.0) continue;
+          const r = 20 + Math.pow(1 - prog, 1.35) * 185;
+          const gapSide = gapOf(wId);
+          const thick = 1.15 + prog * 1.05;
+          for (let s = 0; s < 6; s++) {
+            if (s === gapSide) continue;
+            const a1 = rot + (s * TAU) / 6;
+            const a2 = rot + ((s + 1) * TAU) / 6;
+            const pts = buildBolt(Math.cos(a1) * r, Math.sin(a1) * r, Math.cos(a2) * r, Math.sin(a2) * r, 3.2 * jag, 4, tick + (wId & 15) * 11 + s);
+            strokeBoltOn(c, pts, col, '#fff', thick, Math.min(1, prog * 2.6));
+          }
+        }
+
+        c.fillStyle = '#040914';
+        c.beginPath();
+        for (let s = 0; s < 6; s++) {
+          const a = rot + (s * TAU) / 6;
+          s === 0 ? c.moveTo(Math.cos(a) * 20, Math.sin(a) * 20) : c.lineTo(Math.cos(a) * 20, Math.sin(a) * 20);
+        }
+        c.closePath(); c.fill();
+        for (let s = 0; s < 6; s++) {
+          const a1 = rot + (s * TAU) / 6, a2 = rot + ((s + 1) * TAU) / 6;
+          strokeBoltOn(c, buildBolt(Math.cos(a1) * 20, Math.sin(a1) * 20, Math.cos(a2) * 20, Math.sin(a2) * 20, 1.5 * jag, 3, tick + s), col, brt, 0.9, 0.9);
+        }
+
+        const passClock = waveClock + 0.49;
+        const passId = Math.floor(passClock);
+        const passFrac = passClock - passId;
+        const moveT = Math.max(0, Math.min(1, (passFrac - 0.28) / 0.54));
+        const smoothT = moveT * moveT * (3 - 2 * moveT);
+        const gCur = gapOf(passId);
+        const gNext = gapOf(passId + 1);
+        let dGap = gNext - gCur;
+        if (dGap > 3) dGap -= 6;
+        if (dGap < -3) dGap += 6;
+        const orbAng = rot + ((gCur + dGap * smoothT + 0.5) * TAU) / 6;
+        const orbitR = 31;
+
+        const zapA = passFrac < 0.2 ? (1 - passFrac / 0.2) : 0;
+        const ox = Math.cos(orbAng) * orbitR, oy = Math.sin(orbAng) * orbitR;
+        for (let i = 6; i >= 1; i--) {
+          const ta = orbAng - i * 0.08 * (dGap >= 0 ? 1 : -1);
+          c.fillStyle = '#ffe14d'; c.globalAlpha = (1 - i / 7) * 0.45;
+          c.beginPath(); c.arc(Math.cos(ta) * orbitR, Math.sin(ta) * orbitR, 4.8 * (1 - i / 8), 0, TAU); c.fill();
+        }
+        c.globalAlpha = 1;
+        if (zapA > 0.05) {
+          c.strokeStyle = '#fff'; c.globalAlpha = zapA * 0.85; c.lineWidth = 1.6;
+          c.beginPath(); c.arc(ox, oy, 7 + (1 - zapA) * 11, 0, TAU); c.stroke();
+          c.globalAlpha = 1;
+        }
+        c.fillStyle = 'rgba(255,225,77,0.38)'; c.beginPath(); c.arc(ox, oy, 9 + zapA * 4, 0, TAU); c.fill();
+        c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(ox, oy, 4.6, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(ox, oy, 2.3, 0, TAU); c.fill();
+        c.restore();
+        break;
+      }
+
+      case 'voltcut': {
+        // Real PLASMACUT gameplay: 2 consecutive progressive territory cuts shrinking the open arena while the growing red Arc Core bounces strictly inside the open zone & sparks patrol the fence!
+        const bx = 34, by = 18, bw = W - 68, bh = H - 36;
+        const cycle = (tt * 0.20) % 1;
+        const cap1 = cycle >= 0.38;
+        const cap2 = cycle >= 0.82;
+        const flash1 = (cycle >= 0.38 && cycle < 0.50) ? (1 - (cycle - 0.38) / 0.12) : 0;
+        const flash2 = (cycle >= 0.82) ? (1 - (cycle - 0.82) / 0.18) : 0;
+
+        c.fillStyle = 'rgba(2, 6, 14, 0.85)';
+        c.fillRect(bx, by, bw, bh);
+
+        const drawPlasmaZone = (x, y, w, h, boost = 0) => {
+          const pg = c.createLinearGradient(x, y, x + w, y + h);
+          pg.addColorStop(0, theme.accent); pg.addColorStop(1, theme.bgInner);
+          c.save();
+          c.globalAlpha = 0.28 + boost * 0.48;
+          c.fillStyle = pg; c.fillRect(x, y, w, h);
+          c.beginPath(); c.rect(x, y, w, h); c.clip();
+          c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1.2;
+          for (let d = -h; d < w + h; d += 14) {
+            c.beginPath(); c.moveTo(x + d, y); c.lineTo(x + d - h, y + h); c.stroke();
+          }
+          c.restore();
+          c.strokeStyle = brt; c.globalAlpha = 0.72; c.lineWidth = 1.4;
+          c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+          c.globalAlpha = 1;
+        };
+
+        const z1W = bw * 0.28, z2Y = by + bh * 0.70;
+        drawPlasmaZone(bx, by, z1W, bh, 0);
+        drawPlasmaZone(bx + z1W, z2Y, bw - z1W, bh * 0.30, 0);
+
+        const s1x = bx + z1W, s1w = bw * 0.26, s1h = bh * 0.70;
+        const s2x = s1x + s1w, s2y = by + bh * 0.46, s2w = bw - z1W - s1w, s2h = z2Y - s2y;
+
+        if (cap1) drawPlasmaZone(s1x, by, s1w, s1h, flash1);
+        if (cap2) drawPlasmaZone(s2x, s2y, s2w, s2h, flash2);
+
+        let curX = s1x + s1w, curY = z2Y;
+        if (!cap1) {
+          const p = cycle / 0.38;
+          curX = s1x + s1w; curY = z2Y - s1h * p;
+          strokeBoltOn(c, buildBolt(s1x + s1w, z2Y, curX, curY, 2.5 * jag, 5, tick + 7), '#ffe14d', '#fff', 1.35, 0.96);
+        } else if (cycle < 0.48) {
+          const f = (cycle - 0.38) / 0.10;
+          curX = s2x; curY = by + (s2y - by) * f;
+        } else if (!cap2) {
+          const p = (cycle - 0.48) / 0.34;
+          curX = s2x + s2w * p; curY = s2y;
+          strokeBoltOn(c, buildBolt(s2x, s2y, curX, curY, 2.5 * jag, 5, tick + 19), '#ffe14d', '#fff', 1.35, 0.96);
+        } else {
+          curX = bx + bw; curY = s2y;
+        }
+
+        c.fillStyle = 'rgba(255,225,77,0.38)'; c.beginPath(); c.arc(curX, curY, 9.5, 0, TAU); c.fill();
+        c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(curX, curY, 5.0, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(curX, curY, 2.3, 0, TAU); c.fill();
+
+        strokeBoltOn(c, buildBolt(bx, by, bx + bw, by, 1.8 * jag, 8, tick + 1), col, brt, 1.0, 0.85);
+        strokeBoltOn(c, buildBolt(bx + bw, by, bx + bw, by + bh, 1.8 * jag, 6, tick + 2), col, brt, 1.0, 0.85);
+        strokeBoltOn(c, buildBolt(bx + bw, by + bh, bx, by + bh, 1.8 * jag, 8, tick + 3), col, brt, 1.0, 0.85);
+        strokeBoltOn(c, buildBolt(bx, by + bh, bx, by, 1.8 * jag, 6, tick + 4), col, brt, 1.0, 0.85);
+
+        const tri = (u) => { const m = ((u % 1) + 1) % 1; return m < 0.5 ? m * 2 : (1 - m) * 2; };
+        const openL = s2x + 18, openR = bx + bw - 18, openT = by + 18, openB = s2y - 18;
+        const ex = openL + tri(tt * 0.44) * (openR - openL);
+        const ey = openT + tri(tt * 0.61 + 0.3) * (openB - openT);
+        const coreR = 11.5 + Math.sin(tt * 3.5) * 2.2;
+        c.fillStyle = 'rgba(255, 34, 70, 0.34)'; c.beginPath(); c.arc(ex, ey, coreR * 1.35, 0, TAU); c.fill();
+        for (let k = 0; k < 5; k++) {
+          const a = tt * 3.2 + (k * TAU) / 5;
+          strokeBoltOn(c, buildBolt(ex, ey, ex + Math.cos(a) * (coreR + 6), ey + Math.sin(a) * (coreR + 6), 2.8, 3, tick + k * 5), '#ff2a46', '#fff', 1.05, 0.92);
+        }
+        c.fillStyle = '#ff2a46'; c.beginPath(); c.arc(ex, ey, 5.8, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(ex, ey, 2.7, 0, TAU); c.fill();
+
+        const spX = bx + ((tt * 55) % bw);
+        c.fillStyle = '#ff3b52'; c.beginPath(); c.arc(spX, by, 4.0, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(spX, by, 1.8, 0, TAU); c.fill();
+        break;
+      }
+
+      case 'voltmaze': {
+        // Real ORBITAX gameplay: branching polar labyrinth with alternating left/straight/right turns, collapsing singularity core, and luminous traced path snaking cleanly through EVERY doorway without clipping any wall!
+        c.save();
+        c.translate(cx, cy);
+        c.rotate(tt * 0.14);
+
+        const SEGS = 8, segA = TAU / SEGS, coreR = 18, ringStep = 24;
+        const zoom = tt * 0.68;
+        const minK = Math.floor(zoom) - 1, maxK = Math.floor(zoom) + 7;
+        const turnPat = [0, 1, 0, -1, 1, 1, 0, -1];
+        const sectorOf = (k) => {
+          let s = 2;
+          if (k >= 0) { for (let i = 0; i < k; i++) s += turnPat[i % turnPat.length]; }
+          else { for (let i = -1; i >= k; i--) s -= turnPat[((i % turnPat.length) + turnPat.length) % turnPat.length]; }
+          return s;
+        };
+        const mod8 = (v) => ((v % SEGS) + SEGS) % SEGS;
+        const ringR = (k) => coreR + (k - zoom) * ringStep;
+
+        c.strokeStyle = theme.glow; c.globalAlpha = 0.09; c.lineWidth = 1;
+        for (let s = 0; s < SEGS; s++) {
+          const a = s * segA;
+          c.beginPath(); c.moveTo(Math.cos(a) * coreR, Math.sin(a) * coreR); c.lineTo(Math.cos(a) * 210, Math.sin(a) * 210); c.stroke();
+        }
+        c.globalAlpha = 1;
+
+        for (let k = minK; k <= maxK; k++) {
+          const rIn = ringR(k), rOut = ringR(k + 1);
+          if (rOut < coreR * 0.9 || rIn > 205) continue;
+          const alpha = Math.min(1, Math.min((rOut - coreR * 0.85) / 22, (205 - rIn) / 48));
+          if (alpha <= 0.03) continue;
+
+          const sCur = sectorOf(k), sNext = sectorOf(k + 1);
+          const door = mod8(sNext), altDoor = mod8(sNext + 4);
+          const openSpoke = sNext > sCur ? mod8(sNext) : (sNext < sCur ? mod8(sCur) : -1);
+
+          for (let s = 0; s < SEGS; s++) {
+            if (s !== door && s !== altDoor) {
+              const a1 = s * segA + 0.03, a2 = (s + 1) * segA - 0.03;
+              strokeBoltOn(c, buildBolt(Math.cos(a1) * rOut, Math.sin(a1) * rOut, Math.cos(a2) * rOut, Math.sin(a2) * rOut, 1.9 * jag, 4, tick + (k & 31) * 13 + s), col, brt, 1.0, alpha * 0.9);
+            }
+            if (s !== openSpoke && ((s + (k & 7)) % 3 === 0) && rIn >= coreR * 0.95) {
+              const a = s * segA;
+              strokeBoltOn(c, buildBolt(Math.cos(a) * rIn, Math.sin(a) * rIn, Math.cos(a) * rOut, Math.sin(a) * rOut, 1.7 * jag, 3, tick + (k & 31) * 7 + s), col, brt, 0.9, alpha * 0.78);
+            }
+          }
+        }
+
+        const pRing = zoom + 2.5, tracePts = [], samples = 36;
+        for (let i = 0; i <= samples; i++) {
+          const u = pRing - (samples - i) * 0.075;
+          const k = Math.floor(u), f = u - k;
+          const sA = sectorOf(k), sB = sectorOf(k + 1);
+          const shiftT = Math.max(0, Math.min(1, (f - 0.25) / 0.5));
+          const easeT = shiftT * shiftT * (3 - 2 * shiftT);
+          const ang = (sA + (sB - sA) * easeT + 0.5) * segA;
+          const rPx = Math.max(coreR * 0.78, ringR(u));
+          tracePts.push({ x: Math.cos(ang) * rPx, y: Math.sin(ang) * rPx });
+        }
+        c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+        const traceLine = () => {
+          c.beginPath(); c.moveTo(tracePts[0].x, tracePts[0].y);
+          for (let i = 1; i < tracePts.length; i++) c.lineTo(tracePts[i].x, tracePts[i].y);
+          c.stroke();
+        };
+        c.strokeStyle = 'rgba(255,225,77,0.34)'; c.lineWidth = 8; traceLine();
+        c.strokeStyle = '#ffe14d'; c.lineWidth = 3.2; traceLine();
+        c.strokeStyle = '#fff'; c.lineWidth = 1.3; traceLine();
+        c.restore();
+
+        const cGlow = c.createRadialGradient(0, 0, coreR * 0.4, 0, 0, coreR * 1.9);
+        cGlow.addColorStop(0, theme.glow); cGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = cGlow; c.beginPath(); c.arc(0, 0, coreR * 1.9, 0, TAU); c.fill();
+        c.fillStyle = '#030612'; c.beginPath(); c.arc(0, 0, coreR, 0, TAU); c.fill();
+        for (let s = 0; s < 6; s++) {
+          const a1 = (s / 6) * TAU, a2 = ((s + 1) / 6) * TAU;
+          strokeBoltOn(c, buildBolt(Math.cos(a1) * coreR, Math.sin(a1) * coreR, Math.cos(a2) * coreR, Math.sin(a2) * coreR, 1.8 * jag, 3, tick + s * 11), col, '#fff', 0.9, 0.95);
+        }
+
+        const tip = tracePts[tracePts.length - 1];
+        c.fillStyle = 'rgba(255,225,77,0.4)'; c.beginPath(); c.arc(tip.x, tip.y, 9, 0, TAU); c.fill();
+        c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(tip.x, tip.y, 4.8, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(tip.x, tip.y, 2.3, 0, TAU); c.fill();
+        c.restore();
+        break;
+      }
+
+      case 'volthop': {
+        // Real VOLTHOP gameplay: 3D isometric lanes where player genuinely hops through gaps between 3D cars, lands ON moving 3D hover pads over the plasma river, and clears a rail right before a roaring red Hyper-Bolt Lightning Train streaks past!
+        const COLS = 9, camRow = tt * 1.05, unit = 32;
+        const projIso = (colX, rowY, z) => {
+          const dx = colX - COLS * 0.5, dy = rowY - camRow;
+          return { x: cx + dx * unit * 0.92 + dy * unit * 0.24, y: cy + 36 + dx * unit * 0.16 - dy * unit * 0.72 - z * unit * 0.85 };
+        };
+        const quad = (p0, p1, p2, p3, fill, stroke, lw = 1) => {
+          c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.lineTo(p3.x, p3.y); c.closePath();
+          if (fill) { c.fillStyle = fill; c.fill(); }
+          if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+        };
+        const isoBox = (x0, x1, y0, y1, z0, z1, topC, frontC, rightC, edgeC) => {
+          const fbl = projIso(x0, y0, z0), fbr = projIso(x1, y0, z0);
+          const ftl = projIso(x0, y0, z1), ftr = projIso(x1, y0, z1);
+          const bbr = projIso(x1, y1, z0), btr = projIso(x1, y1, z1), btl = projIso(x0, y1, z1);
+          quad(fbl, fbr, ftr, ftl, frontC, edgeC, 0.8);
+          quad(fbr, bbr, btr, ftr, rightC, edgeC, 0.8);
+          quad(ftl, ftr, btr, btl, topC, edgeC, 1.0);
+        };
+
+        const laneTypes = ['safe', 'road', 'river', 'safe', 'rail', 'road'];
+        const laneKind = (r) => laneTypes[((r % laneTypes.length) + laneTypes.length) % laneTypes.length];
+
+        const minR = Math.floor(camRow) - 3, maxR = Math.floor(camRow) + 9;
+        const curStep = Math.floor(camRow), stepFrac = camRow - curStep;
+        const hopT = Math.min(1, stepFrac / 0.55);
+        const hopRow = curStep + hopT;
+        const hopZ = Math.sin(hopT * Math.PI) * 0.72;
+        const playerDrawR = Math.round(hopRow);
+        const pColBase = 4.5;
+
+        for (let r = maxR; r >= minR; r--) {
+          const kind = laneKind(r);
+          if (kind === 'safe') {
+            isoBox(-2, COLS + 2, r, r + 1, -0.35, 0.22, 'rgba(18, 36, 66, 0.96)', 'rgba(10, 22, 44, 0.98)', 'rgba(7, 15, 32, 0.98)', 'rgba(80,180,255,0.22)');
+          } else if (kind === 'road') {
+            isoBox(-2, COLS + 2, r, r + 1, -0.35, 0.0, 'rgba(10, 14, 26, 0.96)', 'rgba(6, 9, 18, 0.98)', 'rgba(4, 6, 12, 0.98)', 'rgba(255,255,255,0.08)');
+            c.save(); c.setLineDash([7, 9]);
+            const d0 = projIso(0, r + 0.5, 0.01), d1 = projIso(COLS, r + 0.5, 0.01);
+            c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 1.1;
+            c.beginPath(); c.moveTo(d0.x, d0.y); c.lineTo(d1.x, d1.y); c.stroke();
+            c.restore();
+
+            const dir = (r & 1) ? 1 : -1;
+            const timeOffset = (r + 0.5) / 1.05;
+            for (let v = 0; v < 2; v++) {
+              const frac = ((((tt - timeOffset) * 0.22 * dir) + 0.24 + v * 0.50) % 1 + 1) % 1;
+              const cxCar = -2 + frac * (COLS + 4);
+              const cTop = dir > 0 ? '#ff3a58' : col, cFront = dir > 0 ? '#a81832' : '#0e5896', cSide = dir > 0 ? '#781024' : '#083a66';
+              isoBox(cxCar - 0.65, cxCar + 0.65, r + 0.18, r + 0.82, 0.02, 0.44, cTop, cFront, cSide, 'rgba(255,255,255,0.35)');
+              isoBox(cxCar - 0.35, cxCar + 0.35, r + 0.26, r + 0.74, 0.44, 0.66, '#eef8ff', cTop, cFront, 'rgba(255,255,255,0.5)');
+            }
+          } else if (kind === 'river') {
+            quad(projIso(-2, r, -0.36), projIso(COLS + 2, r, -0.36), projIso(COLS + 2, r + 1, -0.36), projIso(-2, r + 1, -0.36), 'rgba(6, 36, 86, 0.96)', null);
+            const timeOffset = (r + 0.5) / 1.05;
+            for (let f = 0; f < 4; f++) {
+              const frac = ((((tt - timeOffset) * 0.14) + 0.5 + f * 0.25) % 1 + 1) % 1;
+              const rx = -1.5 + frac * (COLS + 3);
+              isoBox(rx - 1.05, rx + 1.05, r + 0.14, r + 0.86, -0.14, 0.08, 'rgba(34, 184, 255, 0.62)', 'rgba(18, 95, 160, 0.92)', 'rgba(12, 62, 110, 0.92)', brt);
+            }
+            const blink = Math.sin(tt * 6.5 + r) > 0;
+            for (const bxP of [0.1, COLS - 0.1]) {
+              const lp = projIso(bxP, r + 0.5, 0.16);
+              c.fillStyle = blink ? '#ff3b52' : 'rgba(255,59,82,0.3)';
+              c.beginPath(); c.arc(lp.x, lp.y, blink ? 3.2 : 1.8, 0, TAU); c.fill();
+            }
+          } else if (kind === 'rail') {
+            isoBox(-2, COLS + 2, r, r + 1, -0.35, 0.0, 'rgba(12, 8, 26, 0.98)', 'rgba(7, 5, 16, 0.98)', 'rgba(5, 3, 12, 0.98)', 'rgba(140,180,255,0.16)');
+            const sinceClear = camRow - (r + 0.7);
+            const warn = sinceClear > -0.3 && sinceClear < 0.7;
+            const trainActive = sinceClear >= 0.25 && sinceClear < 0.85;
+            for (const ry of [r + 0.25, r + 0.75]) {
+              const p0 = projIso(-2, ry, 0.07), p1 = projIso(COLS + 2, ry, 0.07);
+              c.strokeStyle = warn ? '#ff3b52' : 'rgba(150, 210, 255, 0.5)'; c.lineWidth = 2;
+              c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
+            }
+            if (trainActive) {
+              const tf = (sinceClear - 0.25) / 0.6;
+              const tx0 = -4 + tf * (COLS + 10);
+              const t0 = projIso(tx0 - 3.5, r + 0.5, 0.24), t1 = projIso(tx0 + 3.5, r + 0.5, 0.24);
+              strokeBoltOn(c, buildBolt(t0.x, t0.y, t1.x, t1.y, 4.5 * jag, 6, tick + r), '#ff2a46', '#fff', 2.6, 0.98);
+            }
+          }
+
+          for (const bxL of [0, COLS]) {
+            const pA = projIso(bxL, r, kind === 'safe' ? 0.23 : 0.05);
+            const pB = projIso(bxL, r + 1, kind === 'safe' ? 0.23 : 0.05);
+            c.strokeStyle = kind === 'river' ? 'rgba(255,59,82,0.48)' : theme.glow; c.lineWidth = 1.6;
+            c.beginPath(); c.moveTo(pA.x, pA.y); c.lineTo(pB.x, pB.y); c.stroke();
+          }
+
+          if (r === playerDrawR) {
+            const groundZ = kind === 'safe' ? 0.23 : (kind === 'river' ? 0.09 : 0.02);
+            const sh = projIso(pColBase, hopRow + 0.5, groundZ);
+            const ob = projIso(pColBase, hopRow + 0.5, groundZ + 0.28 + hopZ);
+            c.fillStyle = 'rgba(0,0,0,0.48)';
+            c.beginPath(); c.ellipse(sh.x, sh.y, 9 * (1 - hopZ * 0.4), 4.5 * (1 - hopZ * 0.4), 0.16, 0, TAU); c.fill();
+            c.fillStyle = 'rgba(255,225,77,0.38)'; c.beginPath(); c.arc(ob.x, ob.y, 13, 0, TAU); c.fill();
+            c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(ob.x, ob.y, 7.2, 0, TAU); c.fill();
+            c.fillStyle = '#fff'; c.beginPath(); c.arc(ob.x, ob.y, 3.4, 0, TAU); c.fill();
+          }
+        }
+        break;
+      }
+
+      case 'voltswing': {
+        // Real SLINGZ gameplay: top bumper ceiling rail, rotating hexagonal Arc Anchors with target reticle, seamless grapple-swing & parabola flight, collectible golden Volt crystals bursting on pickup, bobbing red Storm Hazard orb dodged cleanly!
+        const spacing = 165, cycle = (tt * 0.52) % 1, hookEnd = 0.58;
+        const baseX = cx + 45 - cycle * spacing, pyY = 44;
+
+        strokeBoltOn(c, buildBolt(0, 12, W, 12, 2.0 * jag, 9, tick + 13), col, brt, 0.9, 0.72);
+
+        for (const [px, act, nextTgt] of [[baseX - spacing, false, false], [baseX, cycle < hookEnd, false], [baseX + spacing, false, cycle >= hookEnd], [baseX + spacing * 2, false, false]]) {
+          if (px < -30 || px > W + 30) continue;
+          if (act || nextTgt) {
+            c.strokeStyle = act ? '#fff' : '#ffe14d'; c.globalAlpha = act ? 0.9 : 0.65; c.lineWidth = act ? 1.8 : 1.3;
+            if (!act) c.setLineDash([4, 4]);
+            c.beginPath(); c.arc(px, pyY, 19 + Math.sin(tt * 8) * 2, 0, TAU); c.stroke();
+            c.setLineDash([]); c.globalAlpha = 1;
+          }
+          c.fillStyle = act ? theme.glow : 'rgba(34,184,255,0.18)'; c.beginPath(); c.arc(px, pyY, 15, 0, TAU); c.fill();
+          c.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * TAU + tt * (act ? 3 : 0.8);
+            k === 0 ? c.moveTo(px + Math.cos(a) * 8.5, pyY + Math.sin(a) * 8.5) : c.lineTo(px + Math.cos(a) * 8.5, pyY + Math.sin(a) * 8.5);
+          }
+          c.closePath(); c.fillStyle = '#071022'; c.fill(); c.strokeStyle = act ? '#fff' : col; c.lineWidth = 1.8; c.stroke();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(px, pyY, 2.8, 0, TAU); c.fill();
+        }
+
+        const ropeLen = 84, aStart = -0.82, aEnd = 0.78;
+        const swingOrb = (u) => {
+          const anchorX = cx + 45 - u * spacing;
+          if (u < hookEnd) {
+            const f = u / hookEnd, a = aStart + (aEnd - aStart) * f;
+            return { x: anchorX + Math.sin(a) * ropeLen, y: pyY + Math.cos(a) * ropeLen, hook: true, hx: anchorX, hy: pyY };
+          } else {
+            const f = (u - hookEnd) / (1 - hookEnd);
+            const sx = (cx + 45 - hookEnd * spacing) + Math.sin(aEnd) * ropeLen, sy = pyY + Math.cos(aEnd) * ropeLen;
+            const ex = (cx + 45) + Math.sin(aStart) * ropeLen, ey = pyY + Math.cos(aStart) * ropeLen;
+            return { x: sx + (ex - sx) * f, y: sy + (ey - sy) * f - Math.sin(f * Math.PI) * 32, hook: false };
+          }
+        };
+
+        for (const [anchorBase, isCurrent] of [[baseX, true], [baseX + spacing, false]]) {
+          const coinX = anchorBase + 2, coinY = pyY + ropeLen + Math.sin(tt * 5) * 3;
+          const collected = isCurrent && cycle >= 0.30;
+          if (!collected && coinX > -20 && coinX < W + 20) {
+            c.fillStyle = 'rgba(255,224,102,0.32)'; c.beginPath(); c.arc(coinX, coinY, 13, 0, TAU); c.fill();
+            c.fillStyle = '#ffe066';
+            c.beginPath(); c.moveTo(coinX, coinY - 7.5); c.lineTo(coinX + 5.8, coinY); c.lineTo(coinX, coinY + 7.5); c.lineTo(coinX - 5.8, coinY); c.closePath(); c.fill();
+            c.fillStyle = '#fff'; c.beginPath(); c.arc(coinX, coinY, 2.2, 0, TAU); c.fill();
+          } else if (isCurrent && cycle >= 0.30 && cycle < 0.48) {
+            const bf = (cycle - 0.30) / 0.18;
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * TAU + 0.4;
+              c.fillStyle = '#ffe066'; c.globalAlpha = 1 - bf;
+              c.beginPath(); c.arc(coinX + Math.cos(a) * bf * 22, coinY + Math.sin(a) * bf * 22, 2.2 * (1 - bf * 0.5), 0, TAU); c.fill();
+            }
+            c.globalAlpha = 1;
+          }
+        }
+
+        for (const hx of [baseX + spacing * 0.52, baseX - spacing * 0.48]) {
+          if (hx < -25 || hx > W + 25) continue;
+          const hy = 152 + Math.sin(tt * 4.2 + hx * 0.02) * 12;
+          c.fillStyle = 'rgba(255,42,70,0.34)'; c.beginPath(); c.arc(hx, hy, 15, 0, TAU); c.fill();
+          for (let k = 0; k < 4; k++) {
+            const a = tt * 7 + (k * TAU) / 4;
+            strokeBoltOn(c, buildBolt(hx, hy, hx + Math.cos(a) * 12, hy + Math.sin(a) * 12, 2.5, 3, tick + k * 7), '#ff2a46', '#fff', 0.9, 0.92);
+          }
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(hx, hy, 3.2, 0, TAU); c.fill();
+        }
+
+        const cur = swingOrb(cycle);
+        for (let i = 10; i >= 1; i--) {
+          const uPrev = ((cycle - i * 0.015) + 1) % 1;
+          const pt = swingOrb(uPrev);
+          if (Math.hypot(pt.x - cur.x, pt.y - cur.y) > 95) continue;
+          c.fillStyle = '#ffe14d'; c.globalAlpha = (1 - i / 11) * 0.45;
+          c.beginPath(); c.arc(pt.x, pt.y, 6.2 * (1 - i / 12), 0, TAU); c.fill();
+        }
+        c.globalAlpha = 1;
+        if (cur.hook) strokeBoltOn(c, buildBolt(cur.hx, cur.hy, cur.x, cur.y, 6.2 * jag, 6, tick + 5), col, '#fff', 1.5, 0.96);
+
+        c.fillStyle = 'rgba(255,225,77,0.38)'; c.beginPath(); c.arc(cur.x, cur.y, 13, 0, TAU); c.fill();
+        c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(cur.x, cur.y, 6.5, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(cur.x, cur.y, 3.0, 0, TAU); c.fill();
+        strokeBoltOn(c, buildBolt(0, H - 10, W, H - 10, 3.2 * jag, 10, tick + 29), '#ff2a46', '#ffb0bc', 1.1, 0.78);
+        break;
+      }
+
+      case 'volttunnel': {
+        // Real WARPRUSH gameplay: rushing curved red plasma gates with fractal radial edges while the glowing plasma orb actively steers into the exact safe opening of EVERY approaching gate!
+        c.save();
+        c.translate(cx, cy);
+        const tunnelRot = Math.sin(tt * 0.55) * 0.55 + tt * 0.26;
+        const bendX = Math.sin(tt * 0.85) * 16, bendY = Math.cos(tt * 0.65) * 9;
+
+        c.strokeStyle = theme.glow; c.globalAlpha = 0.24; c.lineWidth = 1.2;
+        for (let s = 0; s < 8; s++) {
+          const a = tunnelRot + (s * TAU) / 8;
+          c.beginPath(); c.moveTo(bendX + Math.cos(a) * 13, bendY + Math.sin(a) * 13); c.lineTo(Math.cos(a) * 235, Math.sin(a) * 235); c.stroke();
+        }
+        c.globalAlpha = 1;
+
+        const travel = tt * 3.1, firstRing = Math.floor(travel), numRings = 9;
+        const gateSpan = TAU * 0.44;
+        const gateStartOf = (gIdx) => (((gIdx * 1.45) % TAU) + TAU) % TAU;
+
+        const playerZ = 2.2;
+        const gateWorldClock = (travel + playerZ) / 3;
+        const gCur = Math.floor(gateWorldClock), gFrac = gateWorldClock - gCur;
+        const moveG = Math.max(0, Math.min(1, (gFrac - 0.22) / 0.58));
+        const easeG = moveG * moveG * (3 - 2 * moveG);
+        const safeOf = (gi) => gateStartOf(gi) + gateSpan + (TAU - gateSpan) * 0.5;
+        let a0 = safeOf(gCur), a1 = safeOf(gCur + 1);
+        let da = ((a1 - a0 + Math.PI * 3) % TAU) - Math.PI;
+        const orbA = tunnelRot + a0 + da * easeG;
+
+        for (let off = numRings - 1; off >= 0; off--) {
+          const ringId = firstRing + off, z = ringId - travel;
+          if (z < 0.08 || z > numRings) continue;
+          const depth = 1 - z / numRings, r = 13 + Math.pow(depth, 2.35) * 195, rInner = r * 0.46;
+          const ox = bendX * (1 - depth) * (1 - depth), oy = bendY * (1 - depth) * (1 - depth);
+          const alpha = Math.min(1, depth * 1.65), ringRot = tunnelRot + z * 0.04;
+
+          c.strokeStyle = col; c.globalAlpha = alpha * 0.7; c.lineWidth = 1 + depth * 2.1;
+          c.beginPath();
+          for (let s = 0; s < 8; s++) {
+            const a = ringRot + (s * TAU) / 8;
+            s === 0 ? c.moveTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r) : c.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r);
+          }
+          c.closePath(); c.stroke();
+
+          if (ringId % 3 === 0 && depth > 0.14) {
+            const gIdx = Math.round(ringId / 3), startA = ringRot + gateStartOf(gIdx), segs = 10;
+            c.fillStyle = 'rgba(255, 36, 70, 0.34)'; c.globalAlpha = alpha;
+            c.beginPath();
+            for (let i = 0; i <= segs; i++) {
+              const a = startA + (gateSpan * i) / segs;
+              i === 0 ? c.moveTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r) : c.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r);
+            }
+            for (let i = segs; i >= 0; i--) {
+              const a = startA + (gateSpan * i) / segs;
+              c.lineTo(ox + Math.cos(a) * rInner, oy + Math.sin(a) * rInner);
+            }
+            c.closePath(); c.fill(); c.strokeStyle = '#ff2a46'; c.lineWidth = 1.4 + depth; c.stroke();
+            for (const edgeA of [startA, startA + gateSpan]) {
+              strokeBoltOn(c, buildBolt(ox + Math.cos(edgeA) * rInner, oy + Math.sin(edgeA) * rInner, ox + Math.cos(edgeA) * r, oy + Math.sin(edgeA) * r, 2.8 * jag * depth, 4, tick + (ringId & 15) * 7), '#ff2a46', '#fff', 1.15, alpha);
+            }
+          }
+        }
+        c.globalAlpha = 1;
+
+        const orbR = 76, px = Math.cos(orbA) * orbR, py = Math.sin(orbA) * orbR;
+        c.fillStyle = 'rgba(255,225,77,0.34)'; c.beginPath(); c.arc(px, py, 14, 0, TAU); c.fill();
+        c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(px, py, 7.2, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(px, py, 3.4, 0, TAU); c.fill();
+        c.restore();
+        break;
+      }
+
+      case 'voltbreak': {
+        // Real ZAPBRICK stateful physics mini-sim: ball actually shatters 4-sided lightning bricks, triggers golden chain-lightning cascades, drops CHAIN capsule from hit bricks & AI paddle catches it!
+        const cols = 6, rows = 3, bw = 50, bh = 18, gap = 8;
+        const startX = (W - (cols * bw + (cols - 1) * gap)) * 0.5;
+        const initBreakSim = () => {
+          const bricks = [];
+          for (let r = 0; r < rows; r++) {
+            for (let cl = 0; cl < cols; cl++) {
+              bricks.push({ r, cl, x: startX + cl * (bw + gap), y: 16 + r * (bh + gap), alive: true, volt: (r === 1 && cl === 3), armor: (r === 0 && (cl === 1 || cl === 4)) ? 2 : 1 });
+            }
+          }
+          return { bricks, bx: cx - 20, by: H - 40, vx: 135, vy: -155, px: cx, trail: [], sparks: [], bolts: [], drops: [], resetTimer: 0 };
+        };
+        if (!rec.sim) rec.sim = initBreakSim();
+        const sim = rec.sim;
+
+        sim.bx += sim.vx * simDt; sim.by += sim.vy * simDt;
+        if (sim.bx < 12) { sim.bx = 12; sim.vx = Math.abs(sim.vx); }
+        if (sim.bx > W - 12) { sim.bx = W - 12; sim.vx = -Math.abs(sim.vx); }
+        if (sim.by < 10) { sim.by = 10; sim.vy = Math.abs(sim.vy); }
+
+        const targetX = sim.drops.length > 0 && sim.vy < 0 ? sim.drops[0].x : sim.bx;
+        sim.px += (Math.max(54, Math.min(W - 54, targetX)) - sim.px) * Math.min(1, simDt * 11);
+
+        const py = H - 22;
+        if (sim.vy > 0 && sim.by >= py - 8 && sim.by <= py + 6 && Math.abs(sim.bx - sim.px) < 48) {
+          sim.by = py - 8;
+          const off = (sim.bx - sim.px) / 44;
+          sim.vx = off * 185 + (Math.abs(off) < 0.15 ? 45 : 0);
+          sim.vy = -162;
+        }
+        if (sim.by > H + 10) { sim.bx = sim.px; sim.by = py - 12; sim.vy = -160; }
+
+        let aliveCount = 0;
+        for (const b of sim.bricks) {
+          if (!b.alive) continue;
+          aliveCount++;
+          if (sim.bx + 6 > b.x && sim.bx - 6 < b.x + bw && sim.by + 6 > b.y && sim.by - 6 < b.y + bh) {
+            b.armor--;
+            const bcx = b.x + bw * 0.5, bcy = b.y + bh * 0.5;
+            if (Math.abs(sim.bx - bcx) / bw > Math.abs(sim.by - bcy) / bh) sim.vx = -sim.vx;
+            else sim.vy = -sim.vy;
+
+            if (b.armor <= 0) {
+              b.alive = false; aliveCount--;
+              for (let k = 0; k < 8; k++) {
+                const a = (k / 8) * TAU + Math.random() * 0.5;
+                sim.sparks.push({ x: bcx, y: bcy, vx: Math.cos(a) * 85, vy: Math.sin(a) * 85, life: 0.4, col: b.volt ? '#ffe14d' : brt });
+              }
+              if (b.volt) {
+                for (const nb of sim.bricks) {
+                  if (nb.alive && nb.r === b.r && Math.abs(nb.cl - b.cl) === 1) {
+                    nb.alive = false; aliveCount--;
+                    sim.bolts.push({ x1: bcx, y1: bcy, x2: nb.x + bw * 0.5, y2: nb.y + bh * 0.5, life: 0.45 });
+                  }
+                }
+              }
+              if (sim.drops.length === 0 && (b.volt || aliveCount % 4 === 0)) sim.drops.push({ x: bcx, y: bcy });
+            }
+            break;
+          }
+        }
+        if (aliveCount <= 5) { sim.resetTimer += simDt; if (sim.resetTimer > 0.7) rec.sim = initBreakSim(); }
+
+        for (let i = sim.drops.length - 1; i >= 0; i--) {
+          sim.drops[i].y += 68 * simDt;
+          if (Math.abs(sim.drops[i].y - py) < 12 && Math.abs(sim.drops[i].x - sim.px) < 46) {
+            for (let k = 0; k < 8; k++) {
+              const a = (k / 8) * TAU;
+              sim.sparks.push({ x: sim.drops[i].x, y: py, vx: Math.cos(a) * 90, vy: Math.sin(a) * 60 - 20, life: 0.4, col: '#ffe14d' });
+            }
+            sim.drops.splice(i, 1);
+          } else if (sim.drops[i].y > H + 10) sim.drops.splice(i, 1);
+        }
+        for (let i = sim.bolts.length - 1; i >= 0; i--) { sim.bolts[i].life -= simDt; if (sim.bolts[i].life <= 0) sim.bolts.splice(i, 1); }
+        for (let i = sim.sparks.length - 1; i >= 0; i--) {
+          const sp = sim.sparks[i]; sp.x += sp.vx * simDt; sp.y += sp.vy * simDt; sp.life -= simDt;
+          if (sp.life <= 0) sim.sparks.splice(i, 1);
+        }
+        sim.trail.push({ x: sim.bx, y: sim.by }); if (sim.trail.length > 5) sim.trail.shift();
+
+        for (const b of sim.bricks) {
+          if (!b.alive) continue;
+          const bCol = b.volt ? '#ffe14d' : (b.armor > 1 ? brt : col), sBase = tick + b.r * 17 + b.cl * 11;
+          c.fillStyle = b.volt ? 'rgba(255,225,77,0.16)' : theme.soft; c.globalAlpha = b.volt ? 1 : (b.armor > 1 ? 0.85 : 0.55);
+          c.fillRect(b.x + 1, b.y + 1, bw - 2, bh - 2); c.globalAlpha = 1;
+          strokeBoltOn(c, buildBolt(b.x, b.y, b.x + bw, b.y, 1.6 * jag, 3, sBase + 1), bCol, '#fff', 0.9, 0.92);
+          strokeBoltOn(c, buildBolt(b.x + bw, b.y, b.x + bw, b.y + bh, 1.2 * jag, 3, sBase + 2), bCol, '#fff', 0.9, 0.92);
+          strokeBoltOn(c, buildBolt(b.x + bw, b.y + bh, b.x, b.y + bh, 1.6 * jag, 3, sBase + 3), bCol, '#fff', 0.9, 0.92);
+          strokeBoltOn(c, buildBolt(b.x, b.y + bh, b.x, b.y, 1.2 * jag, 3, sBase + 4), bCol, '#fff', 0.9, 0.92);
+          if (b.volt) {
+            strokeBoltOn(c, buildBolt(b.x + 2, b.y + 2, b.x + bw - 2, b.y + bh - 2, 1.5, 4, sBase + 7), '#ffe14d', '#fff', 0.85, 0.9);
+            strokeBoltOn(c, buildBolt(b.x + 2, b.y + bh - 2, b.x + bw - 2, b.y + 2, 1.5, 4, sBase + 9), '#ffe14d', '#fff', 0.85, 0.9);
+          } else if (b.armor > 1) {
+            strokeBoltOn(c, buildBolt(b.x + 2, b.y + bh * 0.5, b.x + bw - 2, b.y + bh * 0.5, 1.3, 4, sBase + 13), brt, '#fff', 0.85, 0.88);
+          }
+        }
+        for (const bl of sim.bolts) strokeBoltOn(c, buildBolt(bl.x1, bl.y1, bl.x2, bl.y2, 6, 5, tick + 3), '#ffe14d', '#fff', 1.4, bl.life / 0.45);
+        for (const d of sim.drops) {
+          c.fillStyle = 'rgba(5,10,24,0.92)'; c.strokeStyle = '#ffe14d'; c.lineWidth = 1.5;
+          c.fillRect(d.x - 24, d.y - 8, 48, 16); c.strokeRect(d.x - 24, d.y - 8, 48, 16);
+          c.fillStyle = '#ffe14d'; c.font = '800 9px ui-monospace, monospace';
+          c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CHAIN ⚡', d.x, d.y + 0.5);
+        }
+        for (const sp of sim.sparks) { c.fillStyle = sp.col; c.globalAlpha = Math.max(0, sp.life / 0.4); c.beginPath(); c.arc(sp.x, sp.y, 2.2, 0, TAU); c.fill(); }
+        c.globalAlpha = 1;
+
+        c.fillStyle = col; c.fillRect(sim.px - 44, py - 6, 7, 12); c.fillRect(sim.px + 37, py - 6, 7, 12);
+        strokeBoltOn(c, buildBolt(sim.px - 37, py - 1.5, sim.px + 37, py - 1.5, 3.2 * jag, 5, tick + 71), col, '#fff', 1.35, 0.96);
+        strokeBoltOn(c, buildBolt(sim.px - 37, py + 1.5, sim.px + 37, py + 1.5, 2.6 * jag, 4, tick + 89), col, brt, 0.9, 0.72);
+        if (sim.trail.length > 1) strokeBoltOn(c, buildBolt(sim.trail[0].x, sim.trail[0].y, sim.bx, sim.by, 2.4, 3, tick + 19), '#ffe14d', '#fff', 0.95, 0.72);
+        c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(sim.bx, sim.by, 5.8, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(sim.bx, sim.by, 2.6, 0, TAU); c.fill();
+        break;
+      }
+
+      case 'voltdefense': {
+        // Real BASTION Z stateful mini-sim: enemies march inward from 360°, rotating hex Arc Core fires real nearest-neighbor 3-hop chain lightning that EXPLODES enemies into sparks, charging EMP ring to 100% -> screen-clearing EMP Nova blast!
+        if (!rec.sim) rec.sim = { enemies: [], bolts: [], sparks: [], emp: 0.35, novaR: -1, spawnCd: 0.1, fireCd: 0.45, seq: 0 };
+        const sim = rec.sim;
+
+        sim.spawnCd -= simDt;
+        if (sim.spawnCd <= 0 && sim.enemies.length < 8) {
+          sim.spawnCd = 0.42;
+          const a = (sim.seq * 1.37 + 0.4) % TAU;
+          const kind = sim.seq % 4 === 0 ? 'armor' : (sim.seq % 3 === 0 ? 'splitter' : 'tri');
+          sim.seq++;
+          sim.enemies.push({ x: cx + Math.cos(a) * 205, y: cy + Math.sin(a) * 115, kind, spin: a, spd: kind === 'armor' ? 28 : 42 });
+        }
+
+        for (let i = sim.enemies.length - 1; i >= 0; i--) {
+          const e = sim.enemies[i], dx = cx - e.x, dy = cy - e.y, d = Math.hypot(dx, dy) || 1;
+          e.x += (dx / d) * e.spd * simDt; e.y += (dy / d) * e.spd * simDt; e.spin += simDt * 2.6;
+          if (d < 26) sim.enemies.splice(i, 1);
+        }
+
+        sim.fireCd -= simDt;
+        if (sim.fireCd <= 0 && sim.enemies.length > 0) {
+          sim.fireCd = 0.62;
+          sim.enemies.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+          let cur = { x: cx, y: cy };
+          for (let h = 0; h < 3 && sim.enemies.length > 0; h++) {
+            let bestI = 0, bestD = Infinity;
+            for (let j = 0; j < sim.enemies.length; j++) {
+              const d = Math.hypot(sim.enemies[j].x - cur.x, sim.enemies[j].y - cur.y);
+              if (d < bestD) { bestD = d; bestI = j; }
+            }
+            if (h > 0 && bestD > 125) break;
+            const victim = sim.enemies.splice(bestI, 1)[0];
+            sim.bolts.push({ x1: cur.x, y1: cur.y, x2: victim.x, y2: victim.y, gold: h > 0, life: 0.3 });
+            const eCol = victim.kind === 'armor' ? '#ffa523' : (victim.kind === 'splitter' ? '#ff46d2' : '#ff3b52');
+            for (let k = 0; k < 7; k++) {
+              const a = (k / 7) * TAU;
+              sim.sparks.push({ x: victim.x, y: victim.y, vx: Math.cos(a) * 85, vy: Math.sin(a) * 85, life: 0.36, col: eCol });
+            }
+            cur = victim;
+            sim.emp = Math.min(1, sim.emp + 0.09);
+          }
+          if (sim.emp >= 1) {
+            sim.emp = 0; sim.novaR = 20;
+            for (const e of sim.enemies) {
+              for (let k = 0; k < 5; k++) {
+                const a = (k / 5) * TAU;
+                sim.sparks.push({ x: e.x, y: e.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 0.38, col: '#59f0ff' });
+              }
+            }
+            sim.enemies.length = 0;
+          }
+        }
+        if (sim.novaR >= 0) { sim.novaR += 240 * simDt; if (sim.novaR > 190) sim.novaR = -1; }
+        for (let i = sim.bolts.length - 1; i >= 0; i--) { sim.bolts[i].life -= simDt; if (sim.bolts[i].life <= 0) sim.bolts.splice(i, 1); }
+        for (let i = sim.sparks.length - 1; i >= 0; i--) {
+          const sp = sim.sparks[i]; sp.x += sp.vx * simDt; sp.y += sp.vy * simDt; sp.life -= simDt;
+          if (sp.life <= 0) sim.sparks.splice(i, 1);
+        }
+
+        for (const rr of [40, 78, 118]) { c.strokeStyle = theme.glow; c.globalAlpha = 0.14; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, rr, 0, TAU); c.stroke(); }
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU + tt * 0.05;
+          c.strokeStyle = theme.glow; c.globalAlpha = 0.09; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20); c.lineTo(cx + Math.cos(a) * 210, cy + Math.sin(a) * 210); c.stroke();
+        }
+        c.globalAlpha = 1;
+
+        if (sim.novaR >= 0) {
+          const ep = (sim.novaR - 20) / 170;
+          c.strokeStyle = '#59f0ff'; c.globalAlpha = Math.max(0, (1 - ep) * 0.85); c.lineWidth = 3.2 * (1 - ep) + 1;
+          c.beginPath(); c.arc(cx, cy, sim.novaR, 0, TAU); c.stroke(); c.globalAlpha = 1;
+        }
+        if (sim.emp > 0.02) {
+          c.beginPath(); c.arc(cx, cy, 26, -Math.PI * 0.5, -Math.PI * 0.5 + sim.emp * TAU);
+          c.strokeStyle = sim.emp > 0.85 ? '#ffe066' : brt; c.lineWidth = 2.4; c.stroke();
+        }
+
+        for (const e of sim.enemies) {
+          const eCol = e.kind === 'armor' ? '#ffa523' : (e.kind === 'splitter' ? '#ff46d2' : '#ff3b52');
+          const sides = e.kind === 'armor' ? 6 : (e.kind === 'splitter' ? 4 : 3), er = e.kind === 'armor' ? 8.5 : 7;
+          c.save(); c.translate(e.x, e.y); c.rotate(e.spin); c.beginPath();
+          for (let s = 0; s < sides; s++) { const sa = (s / sides) * TAU; s === 0 ? c.moveTo(Math.cos(sa) * er, Math.sin(sa) * er) : c.lineTo(Math.cos(sa) * er, Math.sin(sa) * er); }
+          c.closePath(); c.fillStyle = 'rgba(10,12,24,0.92)'; c.fill(); c.strokeStyle = eCol; c.lineWidth = 2; c.stroke(); c.restore();
+        }
+        for (const bl of sim.bolts) strokeBoltOn(c, buildBolt(bl.x1, bl.y1, bl.x2, bl.y2, 6 * jag, 5, tick + 7), bl.gold ? '#ffe05a' : col, '#fff', bl.gold ? 1.2 : 1.5, bl.life / 0.3);
+        for (const sp of sim.sparks) { c.fillStyle = sp.col; c.globalAlpha = Math.max(0, sp.life / 0.38); c.beginPath(); c.arc(sp.x, sp.y, 2.3, 0, TAU); c.fill(); }
+        c.globalAlpha = 1;
+
+        const coreR = 19, cRot = tt * 0.65;
+        c.fillStyle = theme.glow; c.beginPath(); c.arc(cx, cy, coreR * 1.35, 0, TAU); c.fill();
+        c.beginPath();
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + cRot; i === 0 ? c.moveTo(cx + Math.cos(a) * coreR, cy + Math.sin(a) * coreR) : c.lineTo(cx + Math.cos(a) * coreR, cy + Math.sin(a) * coreR); }
+        c.closePath(); c.fillStyle = '#061024'; c.fill();
+        for (let i = 0; i < 6; i++) {
+          const a0 = (i / 6) * TAU + cRot, a1 = ((i + 1) / 6) * TAU + cRot;
+          strokeBoltOn(c, buildBolt(cx + Math.cos(a0) * coreR, cy + Math.sin(a0) * coreR, cx + Math.cos(a1) * coreR, cy + Math.sin(a1) * coreR, 2.2 * jag, 3, tick + i * 11), col, '#fff', 1.0, 0.95);
+        }
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, 5.8, 0, TAU); c.fill();
+        break;
+      }
+
+      case 'voltchomp': {
+        // Real NEONBITE gameplay: Arc-Mandible Harvester Drone devours dots, grabs corner Overcharge Core, Sentinels turn disrupted blue hex-shields & flee, Harvester CATCHES & ZAPS Sentinel #1 into a cyan energy core racing back to center!
+        const mL = 22, mT = 16, mR = W - 22, mB = H - 16;
+        const drawMazeBlock = (x, y, w, h) => {
+          c.fillStyle = theme.soft; c.fillRect(x, y, w, h);
+          c.strokeStyle = col; c.lineWidth = 2.2; c.strokeRect(x, y, w, h);
+          c.strokeStyle = brt; c.lineWidth = 0.8; c.strokeRect(x + 1, y + 1, w - 2, h - 2);
+        };
+        c.strokeStyle = col; c.lineWidth = 2.4; c.strokeRect(mL, mT, mR - mL, mB - mT);
+        drawMazeBlock(64, 54, 110, 38); drawMazeBlock(226, 54, 110, 38);
+        drawMazeBlock(64, 116, 110, 34); drawMazeBlock(226, 116, 110, 34);
+        strokeBoltOn(c, buildBolt(64, 54, 174, 54, 2.0 * jag, 5, tick + 3), col, '#fff', 0.85, 0.65);
+        strokeBoltOn(c, buildBolt(226, 150, 336, 150, 2.0 * jag, 5, tick + 9), col, '#fff', 0.85, 0.65);
+
+        const wp = [{ x: 43, y: 35 }, { x: 357, y: 35 }, { x: 357, y: 169 }, { x: 43, y: 169 }, { x: 43, y: 35 }];
+        const lens = [314, 134, 314, 134], tot = 896;
+        const sampleRectPath = (u) => {
+          let d = ((u % 1) + 1) % 1 * tot;
+          for (let i = 0; i < 4; i++) {
+            if (d <= lens[i]) {
+              const f = d / lens[i];
+              return { x: wp[i].x + (wp[i + 1].x - wp[i].x) * f, y: wp[i].y + (wp[i + 1].y - wp[i].y) * f, ang: Math.atan2(wp[i + 1].y - wp[i].y, wp[i + 1].x - wp[i].x) };
+            }
+            d -= lens[i];
+          }
+          return { x: 43, y: 35, ang: 0 };
+        };
+
+        const loopT = (tt * 0.22) % 1;
+        const pl = sampleRectPath(loopT);
+        const overcharged = loopT >= 0.35 && loopT < 0.78;
+        const zapTime = 0.50;
+        const s1Eaten = loopT >= zapTime && loopT < 0.78;
+
+        const dotCount = 26;
+        c.fillStyle = brt;
+        for (let i = 0; i < dotCount; i++) {
+          const du = i / dotCount;
+          if (du < loopT) continue;
+          const dp = sampleRectPath(du);
+          c.beginPath(); c.arc(dp.x, dp.y, 2.5, 0, TAU); c.fill();
+        }
+        for (let x = 80; x <= 320; x += 24) { c.beginPath(); c.arc(x, 104, 2.3, 0, TAU); c.fill(); }
+
+        if (loopT < 0.35) {
+          const pR = 6.2 + Math.sin(tt * 9) * 1.4;
+          c.fillStyle = 'rgba(89,240,255,0.32)'; c.beginPath(); c.arc(357, 35, pR * 1.7, 0, TAU); c.fill();
+          c.fillStyle = '#59f0ff'; c.beginPath(); c.arc(357, 35, pR, 0, TAU); c.fill();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(357, 35, pR * 0.45, 0, TAU); c.fill();
+        }
+
+        const s1U = loopT < 0.35 ? (0.44 + (loopT / 0.35) * 0.04) : (0.48 + (loopT - 0.35) * 0.133);
+        const ph1 = sampleRectPath(s1U);
+        const ph2 = sampleRectPath(loopT < 0.35 ? loopT - 0.14 : loopT - 0.22);
+
+        const drawSentinel = (p, bodyCol, eaten) => {
+          if (eaten) {
+            const rf = Math.min(1, (loopT - zapTime) / 0.16);
+            const rx = p.x + (cx - p.x) * rf, ry = p.y + (104 - p.y) * rf;
+            c.fillStyle = 'rgba(89,240,255,0.34)'; c.beginPath(); c.arc(rx, ry, 8, 0, TAU); c.fill();
+            c.strokeStyle = '#59f0ff'; c.lineWidth = 1.4; c.beginPath(); c.arc(rx, ry, 4.5, 0, TAU); c.stroke();
+            c.fillStyle = '#fff'; c.beginPath(); c.arc(rx, ry, 2.1, 0, TAU); c.fill();
+            return;
+          }
+          const sr = 10;
+          c.save(); c.translate(p.x, p.y);
+          if (overcharged) {
+            c.fillStyle = 'rgba(8, 22, 54, 0.88)'; c.strokeStyle = '#1b6bff'; c.lineWidth = 1.8;
+            c.beginPath();
+            for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6 + tt * 2; i === 0 ? c.moveTo(Math.cos(a) * sr, Math.sin(a) * sr) : c.lineTo(Math.cos(a) * sr, Math.sin(a) * sr); }
+            c.closePath(); c.fill(); c.stroke();
+            strokeBoltOn(c, buildBolt(-sr * 0.55, 0, sr * 0.55, 0, 2.2, 3, tick + 7), '#8ef4ff', '#fff', 0.9, 0.95);
+          } else {
+            c.fillStyle = '#090d1c'; c.strokeStyle = bodyCol; c.lineWidth = 1.8;
+            c.beginPath();
+            c.moveTo(0, -sr * 1.05); c.lineTo(sr * 0.62, -sr * 0.45); c.lineTo(sr * 1.02, sr * 0.12); c.lineTo(sr * 0.56, sr * 0.52);
+            c.lineTo(0, sr * 0.96); c.lineTo(-sr * 0.56, sr * 0.52); c.lineTo(-sr * 1.02, sr * 0.12); c.lineTo(-sr * 0.62, -sr * 0.45);
+            c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = '#03060e'; c.fillRect(-sr * 0.5, -sr * 0.18, sr, sr * 0.32);
+            c.strokeStyle = bodyCol; c.lineWidth = 1; c.strokeRect(-sr * 0.5, -sr * 0.18, sr, sr * 0.32);
+            c.fillStyle = '#fff'; c.beginPath(); c.arc(Math.cos(p.ang) * 2.4, -sr * 0.02, 1.8, 0, TAU); c.fill();
+          }
+          c.restore();
+        };
+        drawSentinel(ph1, '#ff3b52', s1Eaten);
+        drawSentinel(ph2, '#ff4be8', false);
+
+        if (loopT >= zapTime && loopT < zapTime + 0.09) {
+          const zf = (loopT - zapTime) / 0.09, zp = sampleRectPath(zapTime);
+          c.strokeStyle = '#59f0ff'; c.globalAlpha = 1 - zf; c.lineWidth = 2;
+          c.beginPath(); c.arc(zp.x, zp.y, 6 + zf * 20, 0, TAU); c.stroke(); c.globalAlpha = 1;
+        }
+
+        const bite = 0.18 + 0.42 * Math.abs(Math.sin(tt * 14)), pCol = overcharged ? '#59f0ff' : col;
+        const pr = 11.5, tipX = pr * 1.08, spreadY = pr * (0.18 + bite * 0.68);
+        c.save(); c.translate(pl.x, pl.y); c.rotate(pl.ang);
+        c.fillStyle = '#071226'; c.strokeStyle = pCol; c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(pr * 0.35, -pr * 0.58); c.lineTo(-pr * 0.42, -pr * 0.82); c.lineTo(-pr * 0.92, -pr * 0.34);
+        c.lineTo(-pr * 0.92, pr * 0.34); c.lineTo(-pr * 0.42, pr * 0.82); c.lineTo(pr * 0.35, pr * 0.58); c.lineTo(pr * 0.15, 0);
+        c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = pCol; c.strokeStyle = '#fff'; c.lineWidth = 0.9;
+        c.beginPath(); c.moveTo(pr * 0.15, -pr * 0.48); c.lineTo(pr * 0.72, -pr * 0.78 - bite * pr * 0.2); c.lineTo(tipX, -spreadY); c.lineTo(pr * 0.35, -pr * 0.18); c.closePath(); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(pr * 0.15, pr * 0.48); c.lineTo(pr * 0.72, pr * 0.78 + bite * pr * 0.2); c.lineTo(tipX, spreadY); c.lineTo(pr * 0.35, pr * 0.18); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(-pr * 0.22, 0, 2.5, 0, TAU); c.fill();
+        c.restore();
+        if (bite > 0.22) {
+          const cosA = Math.cos(pl.ang), sinA = Math.sin(pl.ang);
+          strokeBoltOn(c, buildBolt(pl.x + tipX * cosA + spreadY * sinA, pl.y + tipX * sinA - spreadY * cosA, pl.x + tipX * cosA - spreadY * sinA, pl.y + tipX * sinA + spreadY * cosA, 2.2, 3, tick + 5), pCol, '#fff', 1.0, 0.92);
+        }
+        break;
+      }
+
+      case 'voltviper': {
+        // Real SERPEX gameplay: 90° grid-turning lightning viper eating stationary Cyan Volt-Cores WITH subtle neon eat ripples + grabbing the spinning Golden Diamond Orb!
+        const cs = 16, gCols = 20, gRows = 10;
+        const gx0 = (W - gCols * cs) * 0.5, gy0 = (H - gRows * cs) * 0.5;
+        c.fillStyle = 'rgba(3, 7, 16, 0.82)'; c.fillRect(gx0, gy0, gCols * cs, gRows * cs);
+
+        c.save(); c.translate(cx, cy); c.rotate(tt * 0.32); c.setLineDash([18, 12]);
+        c.strokeStyle = col; c.globalAlpha = 0.1; c.lineWidth = 1.2;
+        c.beginPath(); c.arc(0, 0, 56, 0, TAU); c.stroke();
+        c.setLineDash([]); c.restore(); c.globalAlpha = 1;
+
+        c.strokeStyle = col; c.globalAlpha = 0.09; c.lineWidth = 1;
+        c.beginPath();
+        for (let i = 1; i < gCols; i++) { c.moveTo(gx0 + i * cs, gy0); c.lineTo(gx0 + i * cs, gy0 + gRows * cs); }
+        for (let j = 1; j < gRows; j++) { c.moveTo(gx0, gy0 + j * cs); c.lineTo(gx0 + gCols * cs, gy0 + j * cs); }
+        c.stroke(); c.globalAlpha = 1;
+
+        const route = [
+          [3,2],[4,2],[5,2],[6,2],[7,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],[14,2],[15,2],[16,2],
+          [16,3],[16,4],[16,5],[15,5],[14,5],[13,5],[12,5],[12,6],[12,7],[13,7],[14,7],[15,7],[16,7],
+          [16,8],[15,8],[14,8],[13,8],[12,8],[11,8],[10,8],[9,8],[8,8],[7,8],[6,8],[5,8],[4,8],[3,8],
+          [3,7],[3,6],[4,6],[5,6],[6,6],[7,6],[8,6],[8,5],[8,4],[7,4],[6,4],[5,4],[4,4],[3,4],[3,3]
+        ];
+        const RLEN = route.length, headFloat = (tt * 7.2) % RLEN, headIdx = Math.floor(headFloat), frac = headFloat - headIdx, snakeLen = 13;
+        const cellPos = (cell) => ({ x: gx0 + (cell[0] + 0.5) * cs, y: gy0 + (cell[1] + 0.5) * cs });
+        const sPts = [];
+        for (let i = 0; i < snakeLen; i++) {
+          const iCur = ((headIdx - i) % RLEN + RLEN) % RLEN, iNext = ((headIdx - i + 1) % RLEN + RLEN) % RLEN;
+          const pA = cellPos(route[iCur]), pB = cellPos(route[iNext]);
+          sPts.push({ x: pA.x + (pB.x - pA.x) * frac, y: pA.y + (pB.y - pA.y) * frac });
+        }
+
+        const foodStops = [11, 24, 37, 50];
+        let activeStop = foodStops[0], lastEatenStop = foodStops[foodStops.length - 1];
+        for (let i = 0; i < foodStops.length; i++) {
+          if (headIdx < foodStops[i]) { activeStop = foodStops[i]; lastEatenStop = foodStops[(i - 1 + foodStops.length) % foodStops.length]; break; }
+        }
+        const distSinceEat = ((headFloat - lastEatenStop) % RLEN + RLEN) % RLEN;
+        if (distSinceEat < 4.5) {
+          const ef = distSinceEat / 4.5, ep = cellPos(route[lastEatenStop]);
+          c.strokeStyle = lastEatenStop === 24 ? '#ffe14d' : '#59f0ff'; c.globalAlpha = (1 - ef) * 0.45; c.lineWidth = 1.6;
+          c.beginPath(); c.arc(ep.x, ep.y, 4 + ef * 24, 0, TAU); c.stroke(); c.globalAlpha = 1;
+        }
+
+        c.fillStyle = col;
+        for (let i = 0; i < snakeLen; i++) {
+          const ci = ((headIdx - i) % RLEN + RLEN) % RLEN;
+          c.globalAlpha = (1 - i / snakeLen) * 0.16;
+          c.fillRect(gx0 + route[ci][0] * cs + 1, gy0 + route[ci][1] * cs + 1, cs - 2, cs - 2);
+        }
+        c.globalAlpha = 1;
+
+        c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(sPts[0].x, sPts[0].y);
+        for (let i = 1; i < sPts.length; i++) c.lineTo(sPts[i].x, sPts[i].y);
+        c.strokeStyle = col; c.globalAlpha = 0.28; c.lineWidth = cs * 1.05; c.stroke(); c.globalAlpha = 1;
+        for (let i = sPts.length - 1; i >= 1; i--) {
+          const taper = 0.42 + 0.58 * (1 - i / sPts.length);
+          c.strokeStyle = col; c.lineWidth = cs * 0.64 * taper; c.beginPath(); c.moveTo(sPts[i].x, sPts[i].y); c.lineTo(sPts[i - 1].x, sPts[i - 1].y); c.stroke();
+          c.strokeStyle = brt; c.lineWidth = cs * 0.28 * taper; c.beginPath(); c.moveTo(sPts[i].x, sPts[i].y); c.lineTo(sPts[i - 1].x, sPts[i - 1].y); c.stroke();
+        }
+        c.restore();
+
+        for (let i = 0; i < sPts.length - 2; i += 2) strokeBoltOn(c, buildBolt(sPts[i].x, sPts[i].y, sPts[i + 2].x, sPts[i + 2].y, 2.5 * jag, 3, tick + i * 5), col, '#fff', 1.0, 0.85);
+
+        const hAng = Math.atan2(sPts[0].y - sPts[1].y, sPts[0].x - sPts[1].x), hr = cs * 0.52;
+        c.save(); c.translate(sPts[0].x, sPts[0].y); c.rotate(hAng);
+        c.fillStyle = col; c.beginPath(); c.moveTo(hr * 1.25, 0); c.lineTo(hr * 0.15, -hr * 0.92); c.lineTo(-hr * 0.8, -hr * 0.6); c.lineTo(-hr * 0.6, 0); c.lineTo(-hr * 0.8, hr * 0.6); c.lineTo(hr * 0.15, hr * 0.92); c.closePath(); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.moveTo(hr * 0.9, 0); c.lineTo(0, -hr * 0.38); c.lineTo(-hr * 0.35, 0); c.lineTo(0, hr * 0.38); c.closePath(); c.fill();
+        c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(hr * 0.3, -hr * 0.4, 1.7, 0, TAU); c.arc(hr * 0.3, hr * 0.4, 1.7, 0, TAU); c.fill();
+        c.restore();
+
+        const fp = cellPos(route[activeStop]);
+        if (activeStop === 24) {
+          c.save(); c.translate(fp.x, fp.y); c.rotate(tt * 3.5);
+          c.fillStyle = 'rgba(255,225,77,0.34)'; c.beginPath(); c.arc(0, 0, 11, 0, TAU); c.fill();
+          c.fillStyle = '#ffe14d'; c.beginPath(); c.moveTo(0, -7); c.lineTo(6, 0); c.lineTo(0, 7); c.lineTo(-6, 0); c.closePath(); c.fill();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 2.3, 0, TAU); c.fill(); c.restore();
+        } else {
+          c.fillStyle = 'rgba(89,240,255,0.32)'; c.beginPath(); c.arc(fp.x, fp.y, 10, 0, TAU); c.fill();
+          c.fillStyle = '#59f0ff'; c.beginPath(); c.arc(fp.x, fp.y, 5.2, 0, TAU); c.fill();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(fp.x, fp.y, 2.4, 0, TAU); c.fill();
+        }
+
+        strokeBoltOn(c, buildBolt(gx0, gy0, gx0 + gCols * cs, gy0, 2.0 * jag, 8, tick + 1), col, brt, 1.0, 0.85);
+        strokeBoltOn(c, buildBolt(gx0 + gCols * cs, gy0, gx0 + gCols * cs, gy0 + gRows * cs, 2.0 * jag, 6, tick + 2), col, brt, 1.0, 0.85);
+        strokeBoltOn(c, buildBolt(gx0 + gCols * cs, gy0 + gRows * cs, gx0, gy0 + gRows * cs, 2.0 * jag, 8, tick + 3), col, brt, 1.0, 0.85);
+        strokeBoltOn(c, buildBolt(gx0, gy0 + gRows * cs, gx0, gy0, 2.0 * jag, 6, tick + 4), col, brt, 1.0, 0.85);
+        break;
+      }
+
+      case 'voltecho': {
+        // Real SYNAPSE gameplay: 2-phase cycle — WATCH (core plays 4-step pattern) -> REPEAT (player repeats filling green hub progress ring -> SYNC! flash)!
+        const padCols = ['#00d8ff', '#ffb800', '#ff36c8', '#18f08c'], n = 4, oR = 76, iR = 34;
+        const seqDemo = [0, 1, 3, 2];
+        const cyc = (tt * 1.9) % 10.0;
+        let activePad = -1, subProg = 0, isFiring = false, phaseLbl = 'WATCH', ringFill = 0, ringCol = col;
+        if (cyc < 4.0) {
+          const s = Math.floor(cyc);
+          activePad = seqDemo[s]; subProg = cyc - s; isFiring = subProg < 0.72;
+          phaseLbl = 'WATCH'; ringFill = (s + 1) / 4; ringCol = col;
+        } else if (cyc < 4.7) {
+          phaseLbl = 'GO!'; ringFill = 0; ringCol = '#59ff9e';
+        } else if (cyc < 8.7) {
+          const rf = cyc - 4.7, s = Math.floor(rf);
+          activePad = seqDemo[s]; subProg = rf - s; isFiring = subProg < 0.68;
+          phaseLbl = `${s + 1}/4`; ringFill = (s + 1) / 4; ringCol = '#59ff9e';
+        } else {
+          phaseLbl = 'SYNC!'; ringFill = 1; ringCol = '#59ff9e';
+        }
+
+        if (isFiring && activePad >= 0) {
+          c.strokeStyle = padCols[activePad]; c.globalAlpha = (1 - subProg / 0.72) * 0.38; c.lineWidth = 2;
+          c.beginPath(); c.arc(cx, cy, oR + (subProg / 0.72) * 18, 0, TAU); c.stroke(); c.globalAlpha = 1;
+        }
+
+        for (let i = 0; i < n; i++) {
+          const step = TAU / n, mid = -Math.PI * 0.5 + i * step, gap = 0.1;
+          const a1 = mid - step * 0.5 + gap, a2 = mid + step * 0.5 - gap;
+          const lit = (i === activePad && isFiring) ? (1 - subProg * 0.45) : (phaseLbl === 'SYNC!' ? 0.35 : 0);
+          const pCol = padCols[i];
+
+          c.save(); c.beginPath(); c.arc(cx, cy, oR, a1, a2); c.arc(cx, cy, iR, a2, a1, true); c.closePath();
+          c.fillStyle = pCol; c.globalAlpha = 0.14 + lit * 0.54; c.fill();
+          c.globalAlpha = 0.5 + lit * 0.5; c.strokeStyle = pCol; c.lineWidth = 1.6 + lit * 1.4; c.stroke(); c.restore();
+
+          const arcPts = [];
+          for (let s = 0; s <= 6; s++) {
+            const f = s / 6, a = a1 + (a2 - a1) * f, env = Math.sin(f * Math.PI);
+            const rRand = Math.sin(s * 17.3 + (tick + i * 11) * 71.1) * 43758.5453;
+            const rad = oR + ((rRand - Math.floor(rRand)) * 2 - 1) * (1.5 + lit * 4.0) * jag * env;
+            arcPts.push({ x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad });
+          }
+          strokeBoltOn(c, arcPts, pCol, lit > 0.2 ? '#fff' : pCol, 0.8 + lit * 0.9, 0.4 + lit * 0.6);
+
+          const lx = cx + Math.cos(mid) * ((oR + iR) * 0.5), ly = cy + Math.sin(mid) * ((oR + iR) * 0.5);
+          c.fillStyle = lit > 0.2 ? '#fff' : pCol; c.globalAlpha = 0.45 + lit * 0.55;
+          c.font = '900 11px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText(String(i + 1), lx, ly); c.globalAlpha = 1;
+        }
+
+        if (isFiring && activePad >= 0) {
+          const midA = -Math.PI * 0.5 + activePad * (TAU / n);
+          strokeBoltOn(c, buildBolt(cx, cy, cx + Math.cos(midA) * ((oR + iR) * 0.55), cy + Math.sin(midA) * ((oR + iR) * 0.55), 6.5 * jag, 5, tick + 41), padCols[activePad], '#fff', 1.45, 0.96);
+        }
+
+        c.fillStyle = '#050a18'; c.beginPath(); c.arc(cx, cy, iR * 0.8, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2.4; c.beginPath(); c.arc(cx, cy, iR * 0.8, 0, TAU); c.stroke();
+        if (ringFill > 0) {
+          c.strokeStyle = ringCol; c.lineWidth = 2.8;
+          c.beginPath(); c.arc(cx, cy, iR * 0.8, -Math.PI * 0.5, -Math.PI * 0.5 + ringFill * TAU); c.stroke();
+        }
+        c.fillStyle = phaseLbl === 'SYNC!' ? '#59ff9e' : '#fff';
+        c.font = '900 9.5px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(phaseLbl, cx, cy + 0.5);
+        break;
+      }
+
+      case 'voltpair': {
+        // Real FLUXPAIR gameplay: cycles across varied card pairs & colorful neon vector symbols with match zap -> vanish implosion -> empty dashed sockets -> staggered non-simultaneous pre-charge ring + elastic pop-in!
+        const gCols = 4, gRows = 3, cw = 54, ch = 46, gapX = 10, gapY = 9;
+        const x0 = (W - (gCols * cw + (gCols - 1) * gapX)) * 0.5, y0 = (H - (gRows * ch + (gRows - 1) * gapY)) * 0.5;
+        const roundFloat = tt * 0.21, roundId = Math.floor(roundFloat) % 4, cycle = roundFloat % 1;
+        const pairs = [[1, 10], [0, 7], [2, 9], [4, 11]];
+        const symCols = ['#ffe14d', '#00e5ff', '#38ff8c', '#ff4be8'];
+        const [pairA, pairB] = pairs[roundId], sCol = symCols[roundId];
+        const isMatched = cycle >= 0.26 && cycle < 0.44;
+
+        let posA = null, posB = null;
+        for (let r = 0; r < gRows; r++) {
+          for (let cl = 0; cl < gCols; cl++) {
+            const idx = r * gCols + cl;
+            const mcx = x0 + cl * (cw + gapX) + cw * 0.5, mcy = y0 + r * (ch + gapY) + ch * 0.5;
+            if (idx === pairA) posA = { x: mcx, y: mcy };
+            if (idx === pairB) posB = { x: mcx, y: mcy };
+
+            let phase = 'ready', fl = 0, animScale = 1, animAlpha = 1, preCharge = 0, spawnFlash = 0;
+            if (idx === pairA || idx === pairB) {
+              const isA = idx === pairA, startSpawn = isA ? 0.68 : 0.84, startPre = startSpawn - 0.10;
+              if (cycle < 0.44) { fl = isA ? Math.min(1, cycle / 0.10) : (cycle >= 0.14 ? Math.min(1, (cycle - 0.14) / 0.10) : 0); }
+              else if (cycle < 0.52) { phase = 'vanishing'; fl = 1; const vp = (cycle - 0.44) / 0.08; animScale = Math.max(0.05, 1 - vp * vp); animAlpha = Math.max(0, 1 - vp); }
+              else if (cycle < startSpawn) { phase = 'empty'; if (cycle >= startPre) preCharge = (cycle - startPre) / (startSpawn - startPre); }
+              else if (cycle < startSpawn + 0.09) {
+                phase = 'spawning'; const sp = (cycle - startSpawn) / 0.09;
+                animScale = sp < 0.65 ? (0.1 + (sp / 0.65) * 1.04) : (1.14 - ((sp - 0.65) / 0.35) * 0.14);
+                animAlpha = Math.min(1, sp * 2.2); spawnFlash = 1 - sp;
+              }
+            }
+
+            if (phase === 'empty') {
+              c.save(); c.translate(mcx, mcy);
+              c.fillStyle = 'rgba(3, 6, 15, 0.58)'; c.fillRect(-cw * 0.5 + 3, -ch * 0.5 + 3, cw - 6, ch - 6);
+              c.setLineDash([4, 4]); c.strokeStyle = col; c.globalAlpha = 0.28; c.lineWidth = 1.2;
+              c.strokeRect(-cw * 0.5 + 3, -ch * 0.5 + 3, cw - 6, ch - 6); c.setLineDash([]);
+              if (preCharge > 0) {
+                const ringR = Math.max(3, cw * 0.44 * (1 - preCharge * 0.68));
+                c.globalAlpha = 0.3 + preCharge * 0.7; c.strokeStyle = brt; c.lineWidth = 1.5 + preCharge * 1.4;
+                c.beginPath(); c.arc(0, 0, ringR, 0, TAU); c.stroke();
+                if (preCharge > 0.35) { const ang = tt * 10 + idx; strokeBoltOn(c, buildBolt(Math.cos(ang) * ringR, Math.sin(ang) * ringR, 0, 0, 2.2, 3, tick + idx), col, '#fff', 0.85, preCharge); }
+                c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 1.8 + preCharge * 3.5, 0, TAU); c.fill();
+              }
+              c.restore(); continue;
+            }
+
+            const faceUp = fl >= 0.5, sx = Math.max(0.06, Math.abs(fl - 0.5) * 2);
+            c.save(); c.globalAlpha = animAlpha; c.translate(mcx, mcy); c.scale(sx * animScale, animScale);
+            c.fillStyle = faceUp ? 'rgba(8, 16, 36, 0.95)' : 'rgba(6, 12, 26, 0.88)';
+            c.fillRect(-cw * 0.5, -ch * 0.5, cw, ch);
+
+            if (faceUp) {
+              c.fillStyle = sCol; c.globalAlpha = 0.16; c.fillRect(-cw * 0.5 + 2, -ch * 0.5 + 2, cw - 4, ch - 4); c.globalAlpha = 1;
+              c.strokeStyle = sCol; c.lineWidth = 2.2; c.beginPath();
+              if (roundId === 0) { c.moveTo(0, -13); c.lineTo(12, 0); c.lineTo(0, 13); c.lineTo(-12, 0); c.closePath(); }
+              else if (roundId === 1) { c.moveTo(3, -12); c.lineTo(-7, 1); c.lineTo(1, 1); c.lineTo(-3, 12); c.lineTo(7, -1); c.lineTo(-1, -1); c.closePath(); }
+              else if (roundId === 2) { for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + (k * TAU) / 6; k === 0 ? c.moveTo(Math.cos(a) * 12, Math.sin(a) * 12) : c.lineTo(Math.cos(a) * 12, Math.sin(a) * 12); } c.closePath(); }
+              else { for (let k = 0; k < 8; k++) { const a = -Math.PI / 2 + (k * TAU) / 8, rr = k % 2 === 0 ? 13 : 5; k === 0 ? c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr) : c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); }
+              c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke();
+              c.strokeStyle = sCol; c.lineWidth = 1.8; c.strokeRect(-cw * 0.5 + 1, -ch * 0.5 + 1, cw - 2, ch - 2);
+              strokeBoltOn(c, buildBolt(-cw * 0.5 + 1, -ch * 0.5 + 1, cw * 0.5 - 1, -ch * 0.5 + 1, 1.8, 3, tick + idx), sCol, '#fff', 0.8, 0.85);
+              strokeBoltOn(c, buildBolt(cw * 0.5 - 1, ch * 0.5 - 1, -cw * 0.5 + 1, ch * 0.5 - 1, 1.8, 3, tick + idx + 5), sCol, '#fff', 0.8, 0.85);
+            } else {
+              c.strokeStyle = col; c.globalAlpha = 0.12; c.lineWidth = 1;
+              c.beginPath(); c.moveTo(-cw * 0.5 + 5, -ch * 0.5 + 5); c.lineTo(cw * 0.5 - 5, ch * 0.5 - 5); c.moveTo(cw * 0.5 - 5, -ch * 0.5 + 5); c.lineTo(-cw * 0.5 + 5, ch * 0.5 - 5); c.stroke();
+              c.strokeStyle = col; c.globalAlpha = 0.5; c.lineWidth = 1.2; c.strokeRect(-cw * 0.5 + 1, -ch * 0.5 + 1, cw - 2, ch - 2);
+              c.fillStyle = col; c.globalAlpha = 0.4;
+              c.beginPath(); c.moveTo(2, -7); c.lineTo(-5, 1); c.lineTo(1, 1); c.lineTo(-2, 7); c.lineTo(5, -1); c.lineTo(-1, -1); c.closePath(); c.fill();
+              c.globalAlpha = 1;
+            }
+            if (spawnFlash > 0.05) {
+              c.fillStyle = '#fff'; c.globalAlpha = spawnFlash * 0.5; c.fillRect(-cw * 0.5, -ch * 0.5, cw, ch); c.globalAlpha = 1;
+              strokeBoltOn(c, buildBolt(-cw * 0.5, -ch * 0.5, cw * 0.5, -ch * 0.5, 2.2, 3, tick + idx + 1), '#fff', brt, 1.0, spawnFlash);
+            }
+            c.restore();
+          }
+        }
+        if (isMatched && posA && posB) strokeBoltOn(c, buildBolt(posA.x, posA.y, posB.x, posB.y, 7 * jag, 6, tick + 19), sCol, '#fff', 1.5, 0.96);
+        break;
+      }
+
+      case 'voltslope': {
+        // Real NEONDRIFT gameplay: continuous 3D downhill neon slope where the plasma sphere weaves past 3D red blocks, LAUNCHES AIRBORNE off golden boost ramps with shrinking shadow & gold boost glow, and collects golden orbs!
+        const horizY = 54, camZ = tt * 16, segLen = 4;
+        const projS = (x, y, zRel) => { if (zRel <= 0.6) return null; const s = 178 / zRel; return { x: cx + x * s, y: horizY + (y + zRel * 0.21) * s, s }; };
+        const quad = (p0, p1, p2, p3, fill, stroke, lw = 1) => {
+          if (!p0 || !p1 || !p2 || !p3) return;
+          c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.lineTo(p3.x, p3.y); c.closePath();
+          if (fill) { c.fillStyle = fill; c.fill(); }
+          if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+        };
+
+        const curveX = (idx) => Math.sin(idx * 0.34) * 1.15;
+        const firstIdx = Math.floor(camZ / segLen), hw = 4.3, ballWorldSeg = (camZ + 6.2) / segLen;
+
+        for (let off = 11; off >= 0; off--) {
+          const sIdx = firstIdx + off, z0 = sIdx * segLen - camZ, z1 = z0 + segLen;
+          if (z0 < 1.0) continue;
+          const fog = Math.max(0.12, Math.min(1, 1 - z0 / 46)), sw0 = curveX(sIdx), sw1 = curveX(sIdx + 1), isRamp = (sIdx % 8 === 4);
+
+          const pL0 = projS(-hw + sw0, 2.2, z0), pR0 = projS(hw + sw0, 2.2, z0), pL1 = projS(-hw + sw1, 2.2, z1), pR1 = projS(hw + sw1, 2.2, z1);
+          const bL0 = projS(-hw + sw0, 2.85, z0), bR0 = projS(hw + sw0, 2.85, z0), bL1 = projS(-hw + sw1, 2.85, z1), bR1 = projS(hw + sw1, 2.85, z1);
+          if (!pL0 || !pR0 || !pL1 || !pR1) continue;
+
+          quad(pL0, pL1, bL1, bL0, `rgba(10, 32, 68, ${0.72 * fog})`, `rgba(34,184,255,${0.25 * fog})`, 0.8);
+          quad(pR0, pR1, bR1, bR0, `rgba(10, 32, 68, ${0.72 * fog})`, `rgba(34,184,255,${0.25 * fog})`, 0.8);
+          const deckFill = isRamp ? `rgba(255, 200, 35, ${0.44 * fog})` : (sIdx % 2 === 0 ? `rgba(8, 18, 38, ${0.92 * fog})` : `rgba(13, 28, 56, ${0.92 * fog})`);
+          quad(pL0, pR0, pR1, pL1, deckFill, `rgba(34,184,255,${0.26 * fog})`, 1);
+
+          c.strokeStyle = isRamp ? `rgba(255,235,140,${0.7 * fog})` : `rgba(34,184,255,${0.24 * fog})`; c.lineWidth = 1;
+          for (const fr of [0.25, 0.5, 0.75]) {
+            c.beginPath(); c.moveTo(pL0.x + (pR0.x - pL0.x) * fr, pL0.y + (pR0.y - pL0.y) * fr); c.lineTo(pL1.x + (pR1.x - pL1.x) * fr, pL1.y + (pR1.y - pL1.y) * fr); c.stroke();
+          }
+          c.strokeStyle = isRamp ? `rgba(255,225,77,${fog})` : col; c.globalAlpha = fog * 0.92; c.lineWidth = 1.8;
+          c.beginPath(); c.moveTo(pL0.x, pL0.y); c.lineTo(pL1.x, pL1.y); c.moveTo(pR0.x, pR0.y); c.lineTo(pR1.x, pR1.y); c.stroke(); c.globalAlpha = 1;
+
+          if (sIdx % 4 === 1 && !isRamp) {
+            const ox = ((sIdx % 8 === 1) ? -1.75 : 1.75) + (sw0 + sw1) * 0.5, zm = z0 + 2, bw3 = 1.4, bh3 = 1.45, bd3 = 1.1;
+            const flb = projS(ox - bw3 * 0.5, 2.2, zm - bd3 * 0.5), frb = projS(ox + bw3 * 0.5, 2.2, zm - bd3 * 0.5);
+            const flt = projS(ox - bw3 * 0.5, 2.2 - bh3, zm - bd3 * 0.5), frt = projS(ox + bw3 * 0.5, 2.2 - bh3, zm - bd3 * 0.5);
+            const blt = projS(ox - bw3 * 0.5, 2.2 - bh3, zm + bd3 * 0.5), brt = projS(ox + bw3 * 0.5, 2.2 - bh3, zm + bd3 * 0.5);
+            if (flb && frb && flt && frt && blt && brt) {
+              quad(flt, frt, brt, blt, `rgba(255, 58, 92, ${0.65 * fog})`, `rgba(255, 175, 190, ${0.9 * fog})`, 1.1);
+              quad(flb, frb, frt, flt, `rgba(215, 20, 56, ${0.88 * fog})`, null);
+              if (fog > 0.35) strokeBoltOn(c, buildBolt(flt.x, flt.y, frt.x, frt.y, 2.0 * jag, 4, tick + (sIdx & 15)), '#ff2a46', '#fff', 1.0, fog);
+            }
+          }
+
+          if (sIdx % 8 === 6 && sIdx + 0.3 > ballWorldSeg) {
+            const op = projS((sw0 + sw1) * 0.5, 1.05 + Math.sin(tt * 6 + sIdx) * 0.14, z0 + 2);
+            if (op) {
+              const or = Math.max(2.5, 0.48 * op.s);
+              c.fillStyle = `rgba(255,225,77,${0.32 * fog})`; c.beginPath(); c.arc(op.x, op.y, or * 1.9, 0, TAU); c.fill();
+              c.fillStyle = `rgba(255,225,77,${fog})`; c.beginPath(); c.arc(op.x, op.y, or, 0, TAU); c.fill();
+              c.fillStyle = `rgba(255,255,255,${fog})`; c.beginPath(); c.arc(op.x, op.y, or * 0.45, 0, TAU); c.fill();
+            }
+          }
+        }
+
+        const rampPhase = ((ballWorldSeg - 4.2) % 8 + 8) % 8;
+        const jumpArc = rampPhase < 2.1 ? Math.sin((rampPhase / 2.1) * Math.PI) * 1.45 : 0;
+        const boosted = rampPhase < 2.5;
+        const ballCurve = Math.sin(ballWorldSeg * 0.34) * 1.15;
+        const ballDodge = Math.sin((ballWorldSeg - 0.15) * (Math.PI / 4)) * (boosted ? 0.35 : 1.45);
+        const bxW = ballCurve + ballDodge;
+        const shP = projS(bxW, 2.15, 6.2), bp = projS(bxW, 1.45 - jumpArc, 6.2);
+        if (bp && shP) {
+          const shScale = Math.max(0.45, 1 - jumpArc * 0.35);
+          c.fillStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.ellipse(shP.x, shP.y, 15 * shScale, 5 * shScale, 0, 0, TAU); c.fill();
+          const bCol = boosted ? '#ffe14d' : col, bBrt = boosted ? '#fff6cc' : brt;
+          c.fillStyle = boosted ? 'rgba(255,225,77,0.42)' : theme.glow; c.beginPath(); c.arc(bp.x, bp.y, 21, 0, TAU); c.fill();
+          const sg = c.createRadialGradient(bp.x - 4, bp.y - 5, 2, bp.x, bp.y, 13.5);
+          sg.addColorStop(0, '#fff'); sg.addColorStop(0.5, bBrt); sg.addColorStop(1, bCol);
+          c.fillStyle = sg; c.beginPath(); c.arc(bp.x, bp.y, 13, 0, TAU); c.fill();
+          c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1.2;
+          c.beginPath(); c.ellipse(bp.x, bp.y, 11, Math.abs(Math.sin(tt * 7)) * 10 + 2, 0, 0, TAU); c.stroke();
+        }
+        break;
+      }
+
+      case 'voltstar': {
+        // Real VECTORJET gameplay: 3D delta fighter flies RIGHT THROUGH the rushing golden booster ring (gold flash!), then banks onto the crystal octahedron drone, locks twin reticles, and shoots it down into red/white sparks!
+        const horizY = 72, worldZ = tt * 36, gridSpacing = 14, zOff = worldZ % gridSpacing;
+        const proj3 = (x, y, z) => { if (z <= 1.5) return null; const s = 160 / z; return { x: cx + x * s, y: horizY - y * s, s }; };
+
+        c.strokeStyle = col; c.globalAlpha = 0.22; c.lineWidth = 1;
+        for (let gx = -20; gx <= 20; gx += 5) {
+          const pN = proj3(gx, -6.5, 4), pF = proj3(gx, -6.5, 90);
+          if (pN && pF) { c.beginPath(); c.moveTo(pN.x, pN.y); c.lineTo(pF.x, pF.y); c.stroke(); }
+        }
+        for (let gz = 90; gz > 6; gz -= gridSpacing) {
+          const z = gz - zOff;
+          if (z < 4) continue;
+          const fog = Math.max(0.08, 1 - z / 90), pL = proj3(-20, -6.5, z), pR = proj3(20, -6.5, z);
+          if (pL && pR) { c.strokeStyle = col; c.globalAlpha = 0.28 * fog; c.beginPath(); c.moveTo(pL.x, pL.y); c.lineTo(pR.x, pR.y); c.stroke(); }
+          const segIdx = Math.floor((worldZ + z) / gridSpacing), pkH = 4.5 + Math.abs(Math.sin(segIdx * 1.7)) * 7.5;
+          for (const side of [-1, 1]) {
+            const bIn = proj3(side * 12, -6.5, z), topP = proj3(side * 19, -6.5 + pkH, z), bOut = proj3(side * 30, -6.5, z);
+            if (bIn && topP && bOut) {
+              c.fillStyle = theme.soft; c.strokeStyle = col; c.globalAlpha = 0.55 * fog; c.lineWidth = 1.1;
+              c.beginPath(); c.moveTo(bIn.x, bIn.y); c.lineTo(topP.x, topP.y); c.lineTo(bOut.x, bOut.y); c.closePath(); c.fill(); c.stroke();
+            }
+          }
+        }
+        c.globalAlpha = 1;
+
+        const cyc = (tt * 0.24) % 1;
+        const smooth = (u) => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k); };
+        const shipX = cyc < 0.46 ? (3.6 * smooth(cyc / 0.25)) : (3.6 - 7.4 * smooth((cyc - 0.46) / 0.22));
+        const shipY = -1.6 + Math.sin(cyc * TAU) * 0.5;
+        const bank = cyc < 0.25 ? 0.24 : (cyc > 0.46 && cyc < 0.68 ? -0.28 : 0);
+
+        if (cyc < 0.48) {
+          const rZ = 82 - (cyc / 0.44) * 72, rp = proj3(3.6, -1.2, rZ);
+          if (rp && rZ > 6) {
+            const fog = Math.min(1, (82 - rZ) / 20), rr = Math.max(5, 2.9 * rp.s);
+            c.strokeStyle = '#ffe14d'; c.globalAlpha = fog; c.lineWidth = 2.6; c.beginPath(); c.arc(rp.x, rp.y, rr, 0, TAU); c.stroke();
+            c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.arc(rp.x, rp.y, rr, 0, TAU); c.stroke(); c.globalAlpha = 1;
+          }
+        }
+        const ringFlash = (cyc >= 0.40 && cyc < 0.52) ? (1 - (cyc - 0.40) / 0.12) : 0;
+
+        const eAlive = cyc >= 0.40 && cyc < 0.84, eBoom = cyc >= 0.84 && cyc < 0.98;
+        const ezW = 76 - Math.max(0, cyc - 0.40) * 85, ep = proj3(-3.8, -1.2, Math.max(24, ezW));
+        if (eAlive && ep) {
+          const sz = 2.1 * ep.s;
+          c.save(); c.translate(ep.x, ep.y); c.rotate(tt * 3);
+          c.fillStyle = 'rgba(255,42,70,0.38)'; c.strokeStyle = '#ff2a46'; c.lineWidth = 1.8;
+          c.beginPath(); c.moveTo(0, -sz); c.lineTo(sz * 0.85, 0); c.lineTo(0, sz); c.lineTo(-sz * 0.85, 0); c.closePath(); c.fill(); c.stroke();
+          c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.moveTo(-sz * 0.85, 0); c.lineTo(sz * 0.85, 0); c.stroke();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, sz * 0.24, 0, TAU); c.fill(); c.restore();
+        } else if (eBoom && ep) {
+          const bf = (cyc - 0.84) / 0.14;
+          c.strokeStyle = '#ff2a46'; c.globalAlpha = 1 - bf; c.lineWidth = 2.2;
+          c.beginPath(); c.arc(ep.x, ep.y, 6 + bf * 28, 0, TAU); c.stroke();
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * TAU + 0.2;
+            c.fillStyle = k % 2 === 0 ? '#fff' : '#ff2a46';
+            c.beginPath(); c.arc(ep.x + Math.cos(a) * bf * 32, ep.y + Math.sin(a) * bf * 32, 2.4 * (1 - bf * 0.5), 0, TAU); c.fill();
+          }
+          c.globalAlpha = 1;
+        }
+
+        for (const [rz, sz, al] of [[68, 9, 0.42], [38, 15, 0.72]]) {
+          const ret = proj3(shipX, shipY + 0.4, rz);
+          if (!ret) continue;
+          const b = sz * 0.4;
+          c.strokeStyle = (eAlive && cyc > 0.66) ? '#ff5570' : brt; c.globalAlpha = al; c.lineWidth = 1.3;
+          c.beginPath();
+          c.moveTo(ret.x - sz, ret.y - sz + b); c.lineTo(ret.x - sz, ret.y - sz); c.lineTo(ret.x - sz + b, ret.y - sz);
+          c.moveTo(ret.x + sz - b, ret.y - sz); c.lineTo(ret.x + sz, ret.y - sz); c.lineTo(ret.x + sz, ret.y - sz + b);
+          c.moveTo(ret.x + sz, ret.y + sz - b); c.lineTo(ret.x + sz, ret.y + sz); c.lineTo(ret.x + sz - b, ret.y + sz);
+          c.moveTo(ret.x - sz + b, ret.y + sz); c.lineTo(ret.x - sz, ret.y + sz); c.lineTo(ret.x - sz, ret.y + sz - b);
+          c.stroke();
+        }
+        c.globalAlpha = 1;
+
+        if (cyc >= 0.64 && cyc < 0.85) {
+          for (let k = 0; k < 2; k++) {
+            const lf = ((cyc - 0.64) * 5.2 + k * 0.5) % 1, sz1 = 14 + lf * 24, sz2 = sz1 + 8;
+            for (const side of [-1.2, 1.2]) {
+              const b1 = proj3(shipX + side * (1 - lf * 0.7), shipY + 0.25, sz1);
+              const b2 = proj3(shipX + side * (1 - lf * 0.85), shipY + 0.35, sz2);
+              if (b1 && b2) strokeBoltOn(c, buildBolt(b1.x, b1.y, b2.x, b2.y, 1.6, 3, tick + k * 7), col, '#fff', 1.2, 0.95);
+            }
+          }
+        }
+
+        const sp = proj3(shipX, shipY, 12.5);
+        if (sp) {
+          if (ringFlash > 0.05) {
+            c.strokeStyle = '#ffe14d'; c.globalAlpha = ringFlash; c.lineWidth = 2.4;
+            c.beginPath(); c.arc(sp.x, sp.y, 18 + (1 - ringFlash) * 28, 0, TAU); c.stroke(); c.globalAlpha = 1;
+          }
+          c.save(); c.translate(sp.x, sp.y); c.rotate(bank);
+          c.fillStyle = 'rgba(12, 28, 60, 0.92)'; c.strokeStyle = ringFlash > 0.1 ? '#ffe14d' : col; c.lineWidth = 1.5;
+          c.beginPath(); c.moveTo(0, -19); c.lineTo(31, 10); c.lineTo(9, 6); c.lineTo(-9, 6); c.lineTo(-31, 10); c.closePath(); c.fill(); c.stroke();
+          c.fillStyle = 'rgba(24, 56, 110, 0.95)'; c.strokeStyle = brt; c.lineWidth = 1.3;
+          c.beginPath(); c.moveTo(0, -19); c.lineTo(9, 6); c.lineTo(0, 12); c.lineTo(-9, 6); c.closePath(); c.fill(); c.stroke();
+          for (const tx of [-7, 7]) {
+            c.fillStyle = theme.glow; c.beginPath(); c.arc(tx, 9, 5.5, 0, TAU); c.fill();
+            c.fillStyle = '#fff'; c.beginPath(); c.arc(tx, 9, 2.5, 0, TAU); c.fill();
+          }
+          c.restore();
+        }
+        break;
+      }
+
+      case 'voltlink': {
+        // Real DRAINLINE gameplay (pure straight/corner/bridge routing — ZERO T-pieces!): corner tile rotates 90° into place, current races from green SRC -> straight across horizontal Overpass Bridge -> loops through gold ×2 -> crosses SAME Bridge vertically (CROSSOVER! cyan flash) -> green DRN!
+        const cs = 42, gCols = 6, gRows = 3;
+        const x0 = (W - gCols * cs) * 0.5, y0 = (H - gRows * cs) * 0.5;
+        const layout = [
+          [ 6, 12,  6, 12,  6, 12],
+          [ 2, 10, 15,  9,  6,  8],
+          [ 3,  9,  3, 10,  9,  5]
+        ];
+        const route = [[0,1],[1,1],[2,1],[3,1],[3,0],[2,0],[2,1],[2,2],[3,2],[4,2],[4,1],[5,1]];
+        const cycle = (tt * 0.28) % 1;
+        const rotProg = Math.min(1, cycle / 0.15);
+        const rotAngle = (1 - rotProg * rotProg * (3 - 2 * rotProg)) * (Math.PI * 0.5);
+        const surgeProg = cycle > 0.15 ? Math.min(1, (cycle - 0.15) / 0.70) : 0;
+        const isWin = cycle >= 0.85;
+
+        strokeBoltOn(c, buildBolt(x0 - 2, y0 - 2, x0 + gCols * cs + 2, y0 - 2, 1.6, 8, tick + 1), col, brt, 0.9, 0.72);
+        strokeBoltOn(c, buildBolt(x0 - 2, y0 + gRows * cs + 2, x0 + gCols * cs + 2, y0 + gRows * cs + 2, 1.6, 8, tick + 2), col, brt, 0.9, 0.72);
+
+        const maxSeg = surgeProg * (route.length - 1);
+        const energizedSet = new Set();
+        for (let i = 0; i < route.length; i++) { if (i <= maxSeg + 0.05 && surgeProg > 0) energizedSet.add(`${route[i][0]},${route[i][1]}`); }
+        const crossH = maxSeg >= 2 && surgeProg > 0, crossV = maxSeg >= 6 && surgeProg > 0;
+
+        const dirVec = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+        for (let r = 0; r < gRows; r++) {
+          for (let cl = 0; cl < gCols; cl++) {
+            const tx = x0 + (cl + 0.5) * cs, ty = y0 + (r + 0.5) * cs;
+            const isSrc = (cl === 0 && r === 1), isDrn = (cl === 5 && r === 1), isBlock = (cl === 0 && r === 0) || (cl === 5 && r === 2);
+            const isEn = energizedSet.has(`${cl},${r}`), isRotTile = (cl === 3 && r === 1), mask = layout[r][cl];
+
+            c.fillStyle = isBlock ? 'rgba(22, 8, 18, 0.92)' : (isEn ? 'rgba(12, 26, 52, 0.94)' : 'rgba(6, 12, 24, 0.88)');
+            c.fillRect(x0 + cl * cs + 2, y0 + r * cs + 2, cs - 4, cs - 4);
+            c.strokeStyle = isSrc ? '#59ff9e' : isDrn ? '#ffe14d' : (isEn ? (isWin ? '#59ff9e' : col) : (isRotTile && rotProg < 1 ? brt : 'rgba(255,255,255,0.12)'));
+            c.lineWidth = (isSrc || isDrn || isEn || (isRotTile && rotProg < 1)) ? 1.6 : 1;
+            c.strokeRect(x0 + cl * cs + 2, y0 + r * cs + 2, cs - 4, cs - 4);
+
+            if (isBlock) {
+              c.strokeStyle = 'rgba(255, 42, 70, 0.48)'; c.lineWidth = 1.8;
+              c.beginPath(); c.moveTo(tx - 9, ty - 9); c.lineTo(tx + 9, ty + 9); c.moveTo(tx + 9, ty - 9); c.lineTo(tx - 9, ty + 9); c.stroke();
+              continue;
+            }
+
+            c.save(); c.translate(tx, ty);
+            if (isRotTile) c.rotate(rotAngle);
+            c.lineCap = 'round';
+            if (mask === 15) {
+              const rl = cs * 0.5 - 2, gp = 6.5;
+              c.lineWidth = 7; c.strokeStyle = crossV ? 'rgba(255,255,255,0.2)' : 'rgba(110,150,205,0.28)';
+              c.beginPath(); c.moveTo(0, -rl); c.lineTo(0, -gp); c.moveTo(0, gp); c.lineTo(0, rl); c.stroke();
+              c.lineWidth = 2.2; c.strokeStyle = crossV ? col : 'rgba(155,200,245,0.45)'; c.stroke();
+              c.fillStyle = 'rgba(4,8,18,0.96)'; c.fillRect(-gp - 1.5, -5.5, (gp + 1.5) * 2, 11);
+              c.lineWidth = 7.5; c.strokeStyle = crossH ? 'rgba(255,255,255,0.22)' : 'rgba(130,178,235,0.38)';
+              c.beginPath(); c.moveTo(-rl, 0); c.lineTo(rl, 0); c.stroke();
+              c.lineWidth = 2.4; c.strokeStyle = crossH ? col : 'rgba(185,225,255,0.65)'; c.stroke();
+            } else {
+              c.lineWidth = 7.5; c.strokeStyle = isEn ? 'rgba(255,255,255,0.18)' : 'rgba(120,165,220,0.32)';
+              c.beginPath();
+              for (let d = 0; d < 4; d++) { if ((mask >> d) & 1) { c.moveTo(0, 0); c.lineTo(dirVec[d][0] * (cs * 0.5 - 2), dirVec[d][1] * (cs * 0.5 - 2)); } }
+              c.stroke();
+              c.lineWidth = 2.4; c.strokeStyle = isEn ? (isWin ? '#59ff9e' : col) : 'rgba(170,215,255,0.52)'; c.stroke();
+              c.fillStyle = isEn ? brt : 'rgba(130,175,230,0.58)'; c.beginPath(); c.arc(0, 0, 3.0, 0, TAU); c.fill();
+            }
+            c.restore();
+          }
+        }
+
+        if (surgeProg > 0) {
+          const pts = route.map(([gx, gy]) => ({ x: x0 + (gx + 0.5) * cs, y: y0 + (gy + 0.5) * cs }));
+          const boltCol = isWin ? '#59ff9e' : col;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const sp = Math.max(0, Math.min(1, maxSeg - i));
+            if (sp <= 0) break;
+            const pA = pts[i], pB = pts[i + 1];
+            strokeBoltOn(c, buildBolt(pA.x, pA.y, pA.x + (pB.x - pA.x) * sp, pA.y + (pB.y - pA.y) * sp, 2.4 * jag, 4, tick + i * 7), i === 4 ? '#ffe14d' : (i === 6 ? '#59f0ff' : boltCol), '#fff', 1.3, 0.96);
+          }
+          if (maxSeg >= 6 && maxSeg < 7.6) {
+            const cf = (maxSeg - 6) / 1.6, bxC = x0 + 2.5 * cs, byC = y0 + 1.5 * cs;
+            c.strokeStyle = '#59f0ff'; c.globalAlpha = 1 - cf; c.lineWidth = 2;
+            c.beginPath(); c.arc(bxC, byC, 6 + cf * 20, 0, TAU); c.stroke(); c.globalAlpha = 1;
+          }
+        }
+
+        const drawBadge = (gx, gy, ringCol, fillBg, txt, txtCol = '#fff') => {
+          const px = x0 + (gx + 0.5) * cs, py = y0 + (gy + 0.5) * cs;
+          c.fillStyle = fillBg; c.beginPath(); c.arc(px, py, 14, 0, TAU); c.fill();
+          c.strokeStyle = ringCol; c.lineWidth = 2; c.beginPath(); c.arc(px, py, 13, 0, TAU); c.stroke();
+          c.fillStyle = txtCol; c.font = '900 8.5px "Segoe UI", system-ui, sans-serif';
+          c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, px, py + 0.5);
+        };
+        drawBadge(0, 1, '#59ff9e', 'rgba(89, 255, 158, 0.24)', 'SRC');
+        drawBadge(3, 0, '#ffe14d', 'rgba(255, 225, 77, 0.88)', '×2', '#030710');
+        drawBadge(5, 1, '#ffe14d', 'rgba(255, 225, 77, 0.24)', 'DRN');
+        break;
+      }
+
+      case 'volthex': {
+        // Real CONQUERX gameplay: true 2-turn rally! Turn 1: Blue clones (-1,0) -> (0,0) converting (0,-1) & (1,0) to Blue! Turn 2: Orange AI counters cloning (1,1) -> (0,1) converting (0,0) & (-1,1) to Orange!
+        const hr = 18, sq3 = Math.sqrt(3);
+        const hPos = (q, r) => ({ x: cx + hr * 1.5 * q, y: cy + hr * sq3 * (r + q * 0.5) });
+        const drawMiniHex = (x, y, rad) => {
+          c.beginPath();
+          for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6; i === 0 ? c.moveTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad) : c.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); }
+          c.closePath();
+        };
+        const phase = (tt * 0.24) % 1;
+        const turn1Done = phase >= 0.26, turn2Done = phase >= 0.64;
+        const zap1 = (phase >= 0.26 && phase < 0.46) ? (1 - (phase - 0.26) / 0.20) : 0;
+        const zap2 = (phase >= 0.64 && phase < 0.84) ? (1 - (phase - 0.64) / 0.20) : 0;
+
+        for (let q = -2; q <= 2; q++) {
+          for (let r = Math.max(-2, -q - 2); r <= Math.min(2, -q + 2); r++) {
+            const p = hPos(q, r);
+            const isSel = (!turn1Done && q === -1 && r === 0);
+            const isCloneTarget = (!turn1Done && ((q === 0 && r === 0) || (q === -1 && r === -1) || (q === 0 && r === 1)));
+            const isJumpTarget = (!turn1Done && ((q === -2 && r === 0) || (q === 1 && r === -1)));
+
+            let owner = 0;
+            if ((q === -1 && r === 0) || (q === -2 && r === 1)) owner = 1;
+            else if (q === -1 && r === 1) owner = turn2Done ? 2 : 1;
+            else if (q === 0 && r === 0) owner = turn2Done ? 2 : (turn1Done ? 1 : 0);
+            else if ((q === 0 && r === -1) || (q === 1 && r === 0)) owner = turn1Done ? 1 : 2;
+            else if ((q === 1 && r === -1) || (q === 1 && r === 1)) owner = 2;
+            else if (q === 0 && r === 1 && turn2Done) owner = 2;
+
+            drawMiniHex(p.x, p.y, hr * 0.93);
+            if (isCloneTarget) c.fillStyle = 'rgba(56, 255, 140, 0.18)';
+            else if (isJumpTarget) c.fillStyle = 'rgba(255, 225, 77, 0.14)';
+            else if (owner === 1) c.fillStyle = 'rgba(14, 30, 62, 0.9)';
+            else if (owner === 2) c.fillStyle = 'rgba(42, 20, 10, 0.88)';
+            else c.fillStyle = 'rgba(5, 10, 22, 0.82)';
+            c.fill();
+
+            c.strokeStyle = isSel ? '#fff' : isCloneTarget ? '#38ff8c' : isJumpTarget ? '#ffe14d' : owner === 1 ? col : owner === 2 ? '#ff8822' : 'rgba(140, 185, 235, 0.24)';
+            c.lineWidth = (isSel || isCloneTarget || isJumpTarget) ? 1.8 : 1; c.stroke();
+
+            if (zap1 > 0.05 && ((q === 0 && r === 0) || (q === 0 && r === -1) || (q === 1 && r === 0))) {
+              drawMiniHex(p.x, p.y, hr * 0.9); c.fillStyle = brt; c.globalAlpha = zap1 * 0.45; c.fill(); c.globalAlpha = 1;
+            }
+            if (zap2 > 0.05 && ((q === 0 && r === 1) || (q === 0 && r === 0) || (q === -1 && r === 1))) {
+              drawMiniHex(p.x, p.y, hr * 0.9); c.fillStyle = '#ffd0a0'; c.globalAlpha = zap2 * 0.45; c.fill(); c.globalAlpha = 1;
+            }
+
+            if (owner !== 0) {
+              const pc = owner === 1 ? col : '#ff8822', pb = owner === 1 ? brt : '#ffe0b3';
+              let sc = isSel ? 1.08 + Math.sin(tt * 10) * 0.05 : 1;
+              if (q === 0 && r === 0 && turn1Done && !turn2Done) sc = Math.min(1, 0.3 + (phase - 0.26) / 0.1);
+              if (q === 0 && r === 1 && turn2Done) sc = Math.min(1, 0.3 + (phase - 0.64) / 0.1);
+              const pr = hr * 0.54 * sc;
+              c.fillStyle = pc; c.globalAlpha = isSel ? 0.4 : 0.22; c.beginPath(); c.arc(p.x, p.y, pr * 1.45, 0, TAU); c.fill(); c.globalAlpha = 1;
+              drawMiniHex(p.x, p.y, pr); c.fillStyle = pc; c.fill(); c.strokeStyle = isSel ? '#fff' : pb; c.lineWidth = isSel ? 1.8 : 1.1; c.stroke();
+              c.fillStyle = '#fff'; c.beginPath(); c.arc(p.x, p.y, pr * 0.36, 0, TAU); c.fill();
+            }
+          }
+        }
+
+        if (zap1 > 0.05) {
+          const pSrc = hPos(-1, 0), p0 = hPos(0, 0), p1 = hPos(0, -1), p2 = hPos(1, 0);
+          strokeBoltOn(c, buildBolt(pSrc.x, pSrc.y, p0.x, p0.y, 3.5 * jag, 4, tick + 1), '#38ff8c', '#fff', 1.35, zap1);
+          strokeBoltOn(c, buildBolt(p0.x, p0.y, p1.x, p1.y, 4 * jag, 4, tick + 3), col, '#fff', 1.35, zap1);
+          strokeBoltOn(c, buildBolt(p0.x, p0.y, p2.x, p2.y, 4 * jag, 4, tick + 9), col, '#fff', 1.35, zap1);
+        }
+        if (zap2 > 0.05) {
+          const pSrc = hPos(1, 1), p0 = hPos(0, 1), p1 = hPos(0, 0), p2 = hPos(-1, 1);
+          strokeBoltOn(c, buildBolt(pSrc.x, pSrc.y, p0.x, p0.y, 3.5 * jag, 4, tick + 15), '#ff8822', '#fff', 1.35, zap2);
+          strokeBoltOn(c, buildBolt(p0.x, p0.y, p1.x, p1.y, 4 * jag, 4, tick + 19), '#ff8822', '#fff', 1.35, zap2);
+          strokeBoltOn(c, buildBolt(p0.x, p0.y, p2.x, p2.y, 4 * jag, 4, tick + 23), '#ff8822', '#fff', 1.35, zap2);
+        }
+        break;
+      }
+    }
+
+    // LIVE CRACKLING ELECTRIC FRAME ARCS ON EVERY MONITOR BORDER!
+    const fAlpha = rec.hovered ? 0.95 : 0.62;
+    const fJag = (rec.hovered ? 4.2 : 2.3) * jag;
+    const segLen = rec.hovered ? 145 : 88;
+    const perim = (W + H) * 2;
+    const posA = ((tt * (rec.hovered ? 310 : 150)) % perim);
+    const posB = (posA + perim * 0.5) % perim;
+
+    const pointOnRect = (d) => {
+      d = ((d % perim) + perim) % perim;
+      if (d < W) return { x: d, y: 1.5 };
+      d -= W;
+      if (d < H) return { x: W - 1.5, y: d };
+      d -= H;
+      if (d < W) return { x: W - d, y: H - 1.5 };
+      d -= W;
+      return { x: 1.5, y: H - d };
+    };
+
+    for (const pStart of [posA, posB]) {
+      const p1 = pointOnRect(pStart);
+      const p2 = pointOnRect(pStart + segLen);
+      if (Math.hypot(p1.x - p2.x, p1.y - p2.y) < segLen + 12) {
+        const edgeBolt = buildBolt(p1.x, p1.y, p2.x, p2.y, fJag, 5, tick + Math.floor(pStart * 0.1));
+        strokeBoltOn(c, edgeBolt, col, '#fff', rec.hovered ? 1.5 : 1.1, fAlpha);
+      }
+    }
+
+    if (rec.hovered) {
+      for (const [kx, ky] of [[3, 3], [W - 3, 3], [3, H - 3], [W - 3, H - 3]]) {
+        c.fillStyle = '#fff';
+        c.beginPath(); c.arc(kx, ky, 3, 0, TAU); c.fill();
+      }
+    }
+  }
+
+  // ============================================================
+  // Hero Lightning Divider + Fullscreen Storm Background
+  // ============================================================
+  const heroBoltCanvas = document.getElementById('hero-bolt');
+  const hctx = heroBoltCanvas.getContext('2d');
+  heroBoltCanvas.width = 520;
+  heroBoltCanvas.height = 26;
+
+  const bgCanvas = document.getElementById('bg');
+  const bctx = bgCanvas.getContext('2d', { alpha: false });
+  const fxCanvas = document.getElementById('frame-fx');
+  const fctx = fxCanvas.getContext('2d');
+  const heroPanel = document.getElementById('hero-panel');
+  let bw = 1, bh = 1, dpr = 1;
+  let globalT = 0;
+
+  const motes = [];
+  for (let i = 0; i < 36; i++) {
+    motes.push({
+      x: Math.random(),
+      y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.02,
+      vy: -0.007 - Math.random() * 0.018,
+      r: 0.9 + Math.random() * 2.0,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+  const skyBolts = [];
+  let skyBoltTimer = 0.6;
+
+  function resizeBg() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    bw = window.innerWidth;
+    bh = window.innerHeight;
+    bgCanvas.width = Math.floor(bw * dpr);
+    bgCanvas.height = Math.floor(bh * dpr);
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fxCanvas.width = Math.floor(bw * dpr);
+    fxCanvas.height = Math.floor(bh * dpr);
+    fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeBg);
+  resizeBg();
+
+  // Draw authentic 4-sided fractal lightning rectangle around a DOM rect (just like ZAPBRICK bricks & game arenas!)
+  function drawLightningRectOverlay(rect, jag, stepsH, stepsV, seed, alpha, widthCore, cornerSparks) {
+    const x0 = rect.left + 1, y0 = rect.top + 1;
+    const x1 = rect.right - 1, y1 = rect.bottom - 1;
+    strokeBoltOn(fctx, buildBolt(x0, y0, x1, y0, jag, stepsH, seed + 1), theme.accent, '#fff', widthCore, alpha);
+    strokeBoltOn(fctx, buildBolt(x1, y0, x1, y1, jag, stepsV, seed + 2), theme.accent, '#fff', widthCore, alpha);
+    strokeBoltOn(fctx, buildBolt(x1, y1, x0, y1, jag, stepsH, seed + 3), theme.accent, '#fff', widthCore, alpha);
+    strokeBoltOn(fctx, buildBolt(x0, y1, x0, y0, jag, stepsV, seed + 4), theme.accent, '#fff', widthCore, alpha);
+
+    // Glowing corner discharge nodes
+    fctx.fillStyle = '#ffffff';
+    fctx.globalAlpha = Math.min(1, alpha + 0.15);
+    const cr = cornerSparks ? 3.0 : 2.0;
+    for (const [kx, ky] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
+      fctx.beginPath(); fctx.arc(kx, ky, cr, 0, Math.PI * 2); fctx.fill();
+    }
+    fctx.globalAlpha = 1;
+  }
+
+  let lastFrame = performance.now();
+  function animateAll(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    globalT += dt;
+    const tick = Math.floor(globalT * theme.boltRate);
+
+    // 1. Fullscreen storm sky background
+    const cx = bw * 0.5 + Math.sin(globalT * 0.45) * bw * 0.14;
+    const cy = bh * 0.22 + Math.cos(globalT * 0.35) * bh * 0.08;
+    const g = bctx.createRadialGradient(cx, cy, 20, bw * 0.5, bh * 0.45, Math.max(bw, bh) * 0.86);
+    g.addColorStop(0, theme.bgInner);
+    g.addColorStop(1, theme.bgOuter);
+    bctx.fillStyle = g;
+    bctx.fillRect(0, 0, bw, bh);
+
+    // Rotating concentric Arc rings
+    bctx.save();
+    bctx.translate(bw * 0.5, bh * 0.34);
+    const maxR = Math.max(bw, bh) * 0.55;
+    for (let k = 0; k < 4; k++) {
+      const r = 110 + k * (maxR / 4);
+      bctx.save();
+      bctx.rotate(globalT * (k % 2 === 0 ? 0.08 : -0.06) + k);
+      bctx.setLineDash([r * 0.28, r * 0.16]);
+      bctx.strokeStyle = theme.accent;
+      bctx.globalAlpha = 0.06;
+      bctx.lineWidth = 1.2;
+      bctx.beginPath(); bctx.arc(0, 0, r, 0, Math.PI * 2); bctx.stroke();
+      bctx.restore();
+    }
+    bctx.setLineDash([]);
+    bctx.restore();
+
+    // Frequent atmospheric storm bolts
+    skyBoltTimer -= dt;
+    if (skyBoltTimer <= 0) {
+      skyBoltTimer = 0.75 + Math.random() * 1.5;
+      const sx = Math.random() * bw;
+      const sy = Math.random() * bh * 0.3;
+      const ex = sx + (Math.random() - 0.5) * 340;
+      const ey = sy + 140 + Math.random() * 280;
+      skyBolts.push({ x1: sx, y1: sy, x2: ex, y2: ey, life: 0.28, maxLife: 0.28, seed: Math.random() * 999 });
+    }
+    for (let i = skyBolts.length - 1; i >= 0; i--) {
+      const b = skyBolts[i];
+      b.life -= dt;
+      if (b.life <= 0) { skyBolts.splice(i, 1); continue; }
+      const a = (b.life / b.maxLife) * 0.48;
+      strokeBoltOn(bctx, buildBolt(b.x1, b.y1, b.x2, b.y2, 26 * theme.jagged, 7, tick + b.seed), theme.accent, theme.bright, 1.15, a);
+    }
+
+    // Floating plasma motes
+    for (const m of motes) {
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
+      if (m.x < -0.02) m.x = 1.02;
+      else if (m.x > 1.02) m.x = -0.02;
+      const tw = 0.3 + 0.7 * Math.abs(Math.sin(globalT * 2.1 + m.phase));
+      bctx.globalAlpha = tw * 0.38;
+      bctx.fillStyle = theme.bright;
+      bctx.beginPath(); bctx.arc(m.x * bw, m.y * bh, m.r, 0, Math.PI * 2); bctx.fill();
+    }
+    bctx.globalAlpha = 1;
+
+    // 2. Hero crackling lightning bar under logo
+    hctx.clearRect(0, 0, 520, 26);
+    const hb1 = buildBolt(14, 13, 506, 13, 6.5 * theme.jagged, 12, tick * 3 + 7);
+    const hb2 = buildBolt(14, 13, 506, 13, 5.0 * theme.jagged, 10, tick * 3 + 41);
+    strokeBoltOn(hctx, hb1, theme.accent, '#fff', 1.4, 0.95);
+    strokeBoltOn(hctx, hb2, theme.accent, theme.bright, 0.9, 0.55);
+    hctx.fillStyle = '#fff';
+    hctx.beginPath(); hctx.arc(14, 13, 3.2, 0, Math.PI * 2); hctx.arc(506, 13, 3.2, 0, Math.PI * 2); hctx.fill();
+
+    // 3. Render live fractal lightning frames around hero card & every visible game card + live previews!
+    fctx.clearRect(0, 0, bw, bh);
+    const baseJag = currentThemeKey === 'extreme' ? 4.4 : (currentThemeKey === 'fast' ? 3.1 : 1.9);
+    const stepsH = currentThemeKey === 'extreme' ? 9 : (currentThemeKey === 'fast' ? 7 : 6);
+    const stepsV = currentThemeKey === 'extreme' ? 7 : 5;
+
+    if (heroPanel) {
+      const hr = heroPanel.getBoundingClientRect();
+      if (hr.bottom > 0 && hr.top < bh) {
+        drawLightningRectOverlay(hr, baseJag * 1.15, stepsH + 2, stepsV, tick * 2 + 101, 0.82, 1.15, true);
+      }
+    }
+
+    for (let i = 0; i < previews.length; i++) {
+      const rec = previews[i];
+      if (serverScores) {
+        rec.cycleTimer -= dt;
+        if (rec.cycleTimer <= 0) {
+          const curIdx = MODES.indexOf(cardModes[rec.game.slug] || 'normal');
+          cardModes[rec.game.slug] = MODES[(curIdx + 1) % MODES.length];
+          rec.cycleTimer = rec.cyclePeriod + (Math.random() - 0.5) * 0.5;
+          renderCardScores(rec.game, true);
+        }
+      }
+      const rect = rec.el.getBoundingClientRect();
+      if (rect.bottom < -40 || rect.top > bh + 40) continue;
+      drawMiniPreview(rec, dt, tick);
+
+      // Authentic 4-sided live fractal lightning border around each game card!
+      const cardTick = Math.floor(globalT * (theme.boltRate * 0.72) + i * 3.7);
+      const cJag = baseJag * (rec.hovered ? 1.55 : 0.92);
+      drawLightningRectOverlay(
+        rect,
+        cJag,
+        stepsH,
+        stepsV,
+        cardTick * 7 + i * 31,
+        rec.hovered ? 0.96 : 0.56,
+        rec.hovered ? 1.35 : 0.9,
+        rec.hovered
+      );
+    }
+
+    requestAnimationFrame(animateAll);
+  }
+
+  window.addEventListener('pageshow', () => {
+    syncMuteFromStorage();
+    refreshStats();
+    refreshServerScores();
+  });
+
+  renderCards();
+  refreshServerScores();
+  requestAnimationFrame(animateAll);
+})();
+</script>
+</body>
+</html>

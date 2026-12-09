@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ZAPBRICK</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030712;
+      color: #fff;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', monospace;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-box {
+      background: rgba(4, 8, 20, 0.74);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      padding: 6px 13px;
+      backdrop-filter: blur(5px);
+      transform: skewX(-10deg);
+    }
+
+    .hud-box > * {
+      transform: skewX(10deg);
+    }
+
+    .hud-label {
+      font-size: 9px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      opacity: 0.74;
+    }
+
+    .hud-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .hud-right {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    #muteBtn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: rgba(4, 8, 20, 0.74);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      padding: 9px 11px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      transform: skewX(-10deg);
+    }
+
+    #muteBtn span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    #statusBanner {
+      position: fixed;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%) skewX(-10deg) scale(0.9);
+      background: rgba(4, 8, 20, 0.88);
+      border: 2px solid #fff;
+      padding: 8px 24px;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    #statusBanner.show {
+      opacity: 1;
+      transform: translateX(-50%) skewX(-10deg) scale(1);
+    }
+
+    #launchHint {
+      position: fixed;
+      bottom: 18%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.85);
+      text-shadow: 0 0 12px rgba(0, 229, 255, 0.7);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 12;
+      white-space: nowrap;
+    }
+
+    #launchHint.show {
+      opacity: 1;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 20;
+      background: radial-gradient(circle at center, rgba(4, 8, 20, 0.36), rgba(2, 4, 12, 0.88));
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-wrap {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: clamp(38px, 9vw, 74px);
+      font-weight: 900;
+      letter-spacing: 9px;
+      text-transform: uppercase;
+      text-shadow: 0 0 34px rgba(34, 184, 255, 0.65);
+      line-height: 1.05;
+      padding-left: 9px;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      font-size: 12px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      opacity: 0.84;
+    }
+
+    .diff-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .diff-btn {
+      cursor: pointer;
+      background: rgba(5, 8, 18, 0.78);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+      transition: all 0.15s;
+      min-width: 112px;
+      text-align: center;
+    }
+
+    .diff-btn span {
+      display: block;
+      transform: skewX(10deg);
+    }
+
+    .diff-btn .diff-best {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      opacity: 0.74;
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    .diff-btn[data-diff="normal"].active {
+      background: #22b8ff;
+      color: #03101d;
+      border-color: #9ce6ff;
+      box-shadow: 0 0 24px rgba(34, 184, 255, 0.65);
+    }
+
+    .diff-btn[data-diff="fast"].active {
+      background: #ff2a46;
+      color: #fff;
+      border-color: #ff99a8;
+      box-shadow: 0 0 24px rgba(255, 42, 70, 0.65);
+    }
+
+    .diff-btn[data-diff="extreme"].active {
+      background: #b63dff;
+      color: #fff;
+      border-color: #eab8ff;
+      box-shadow: 0 0 24px rgba(182, 61, 255, 0.68);
+    }
+
+    .primary-btn {
+      cursor: pointer;
+      background: #fff;
+      color: #050814;
+      border: none;
+      padding: 14px 38px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+      box-shadow: 0 0 28px rgba(255, 255, 255, 0.4);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+
+    .primary-btn:hover {
+      transform: skewX(-10deg) scale(1.05);
+      box-shadow: 0 0 36px rgba(255, 255, 255, 0.68);
+    }
+
+    .primary-btn span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    .secondary-btn {
+      cursor: pointer;
+      margin-top: 12px;
+      background: rgba(5, 8, 18, 0.68);
+      color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      padding: 9px 22px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+    }
+
+    .secondary-btn span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    .controls-hint {
+      margin-top: 22px;
+      font-size: 12px;
+      letter-spacing: 0.8px;
+      opacity: 0.8;
+      text-align: center;
+      line-height: 1.75;
+      max-width: 420px;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      border-radius: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .stats-card {
+      background: rgba(5, 8, 18, 0.84);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      padding: 18px 34px;
+      margin-bottom: 22px;
+      text-align: center;
+      transform: skewX(-8deg);
+      min-width: 265px;
+    }
+
+    .stats-card > * {
+      transform: skewX(8deg);
+    }
+
+    .go-main {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 42px;
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+
+    .go-sub {
+      font-size: 13px;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      opacity: 0.85;
+      margin-top: 4px;
+    }
+
+    .go-record {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #ffe066;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-label" id="hudMode">NORMAL · L1</div>
+      <div class="hud-value" id="hudScore">0</div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-box" style="text-align: right;">
+        <div class="hud-label">LIVES</div>
+        <div class="hud-value" id="hudLives" style="color: #ffe066;">⚡⚡⚡</div>
+      </div>
+      <button id="muteBtn" title="Toggle Sound (M)"><span id="muteLabel">SFX ON</span></button>
+    </div>
+  </div>
+
+  <div id="statusBanner">LEVEL 1</div>
+  <div id="launchHint">TAP OR PRESS SPACE TO LAUNCH</div>
+
+  <!-- Title Overlay -->
+  <div id="titleOverlay" class="overlay">
+    <div class="title-wrap">
+      <h1 id="mainTitle">ZAPBRICK</h1>
+      <div class="subtitle">CHAIN-LIGHTNING PLASMA BREAKER</div>
+    </div>
+
+    <div class="diff-row" id="diffRow">
+      <button class="diff-btn active" data-diff="normal">
+        <span>NORMAL</span>
+        <span class="diff-best" id="best-normal">BEST 0</span>
+      </button>
+      <button class="diff-btn" data-diff="fast">
+        <span>FAST</span>
+        <span class="diff-best" id="best-fast">BEST 0</span>
+      </button>
+      <button class="diff-btn" data-diff="extreme">
+        <span>EXTREME</span>
+        <span class="diff-best" id="best-extreme">BEST 0</span>
+      </button>
+    </div>
+
+    <button class="primary-btn" id="startBtn"><span>START</span></button>
+
+    <div class="controls-hint">
+      Touch / Mouse: Drag anywhere to move paddle · Tap to launch<br />
+      Keyboard: <span class="kbd">←</span> / <span class="kbd">→</span> or <span class="kbd">A</span> / <span class="kbd">D</span> · <span class="kbd">SPACE</span> Launch · <span class="kbd">M</span> Sound<br />
+      Shatter ⚡ Capacitor bricks to trigger chain-lightning cascades!
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="title-wrap" style="margin-bottom: 16px;">
+      <h1 style="font-size: clamp(32px, 7vw, 56px); letter-spacing: 6px; padding-left: 6px;">GAME OVER</h1>
+    </div>
+
+    <div class="stats-card">
+      <div class="hud-label">FINAL SCORE</div>
+      <div class="go-main" id="goScore">0</div>
+      <div class="go-sub" id="goSub">LEVEL 1 · NORMAL</div>
+      <div class="go-record" id="goRecord"></div>
+    </div>
+
+    <button class="primary-btn" id="retryBtn"><span>RETRY (SPACE)</span></button>
+    <button class="secondary-btn" id="menuBtn"><span>DIFFICULTY (ESC)</span></button>
+  </div>
+
+  <script src="../sparkade-scores.js"></script>
+<script>
+    (() => {
+      'use strict';
+
+      const TAU = Math.PI * 2;
+      const COLS = 9;
+      const ROWS = 8;
+
+      const DIFFICULTIES = {
+        normal: {
+          label: 'NORMAL',
+          titleGlow: 'rgba(34, 184, 255, 0.65)',
+          ballSpeed: 420,
+          maxBallSpeed: 640,
+          paddleWidth: 0.24,
+          dropChance: 0.22,
+          bpm: 132,
+          bolt: { depth: 2, jitter: 5.5, chaos: 0.3, flickerHz: 16 },
+          pal: {
+            bgOuter: '#030a18',
+            bgInner: '#082042',
+            grid: '#24b4ff',
+            bolt: '#1ec8ff',
+            boltGlow: '#0077ff',
+            boltCore: '#eefbff',
+            orb: '#ffd166',
+            brickA: [20, 145, 225],
+            brickB: [0, 200, 195],
+            armor: [70, 95, 130]
+          }
+        },
+        fast: {
+          label: 'FAST',
+          titleGlow: 'rgba(255, 42, 70, 0.7)',
+          ballSpeed: 520,
+          maxBallSpeed: 760,
+          paddleWidth: 0.21,
+          dropChance: 0.24,
+          bpm: 146,
+          bolt: { depth: 3, jitter: 7.5, chaos: 0.62, flickerHz: 24 },
+          pal: {
+            bgOuter: '#140307',
+            bgInner: '#360812',
+            grid: '#ff425b',
+            bolt: '#ff2442',
+            boltGlow: '#d90024',
+            boltCore: '#fff0f2',
+            orb: '#38f2ff',
+            brickA: [235, 38, 72],
+            brickB: [245, 128, 30],
+            armor: [115, 65, 80]
+          }
+        },
+        extreme: {
+          label: 'EXTREME',
+          titleGlow: 'rgba(182, 61, 255, 0.72)',
+          ballSpeed: 620,
+          maxBallSpeed: 880,
+          paddleWidth: 0.185,
+          dropChance: 0.26,
+          bpm: 158,
+          bolt: { depth: 3, jitter: 9.5, chaos: 0.92, flickerHz: 34 },
+          pal: {
+            bgOuter: '#0b0317',
+            bgInner: '#240947',
+            grid: '#c06bff',
+            bolt: '#b83dff',
+            boltGlow: '#7b00ff',
+            boltCore: '#faf0ff',
+            orb: '#00f5d4',
+            brickA: [175, 58, 245],
+            brickB: [235, 48, 175],
+            armor: [92, 64, 126]
+          }
+        }
+      };
+
+      const POWERUPS = [
+        { type: 'MULTI', label: '3× ORB', color: '#38bdf8' },
+        { type: 'CHAIN', label: 'CHAIN ⚡', color: '#ffe066' },
+        { type: 'WIDE',  label: 'WIDE',   color: '#34d399' },
+        { type: 'LASER', label: 'LASER',  color: '#ff4d6d' }
+      ];
+
+      // ============================================================
+      // Web Audio Synth + Electric Chain-Lightning Bzzzt
+      // ============================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = (() => { try { return localStorage.getItem('voltarcade_muted_v1') === '1'; } catch (_) { return false; } })();
+        }
+
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return this.ctx;
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+        try { localStorage.setItem('voltarcade_muted_v1', this.muted ? '1' : '0'); } catch (_) {}
+          return this.muted;
+        }
+
+        playPaddle() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(380, now + 0.055);
+          g.gain.setValueAtTime(0.11, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.075);
+        }
+
+        playBrick(combo) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const base = 320 * Math.pow(1.06, Math.min(12, combo));
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(base, now);
+          osc.frequency.exponentialRampToValueAtTime(base * 1.35, now + 0.06);
+          g.gain.setValueAtTime(0.075, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.085);
+        }
+
+        playChainZap() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const dur = 0.14;
+          const osc = ctx.createOscillator();
+          const mod = ctx.createOscillator();
+          const modG = ctx.createGain();
+          const bp = ctx.createBiquadFilter();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + dur);
+          mod.type = 'square';
+          mod.frequency.setValueAtTime(92, now);
+          modG.gain.setValueAtTime(160, now);
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(2200, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.12, now + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          mod.connect(modG).connect(osc.frequency);
+          osc.connect(bp).connect(g).connect(ctx.destination);
+          osc.start(now); mod.start(now);
+          osc.stop(now + dur + 0.01); mod.stop(now + dur + 0.01);
+        }
+
+        playLaser() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(280, now + 0.055);
+          g.gain.setValueAtTime(0.045, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.065);
+        }
+
+        playPowerup() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [440, 587.33, 880].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + i * 0.045);
+            g.gain.setValueAtTime(0.1, now + i * 0.045);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.18);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 0.2);
+          });
+        }
+
+        playLoseLife() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.36);
+          g.gain.setValueAtTime(0.15, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.4);
+        }
+
+        playLevelClear() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [329.63, 440, 554.37, 659.25].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + i * 0.065);
+            g.gain.setValueAtTime(0.12, now + i * 0.065);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.28);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(now + i * 0.065); osc.stop(now + i * 0.065 + 0.3);
+          });
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      const STORAGE_KEY = 'voltbreak_bests_v1';
+      let bestScores = { normal: 0, fast: 0, extreme: 0 };
+      try {
+        bestScores = { ...bestScores, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
+      } catch (_) {}
+      function saveBest() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bestScores)); } catch (_) {}
+      }
+
+      // DOM
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const mainTitle = document.getElementById('mainTitle');
+      const titleOverlay = document.getElementById('titleOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const hudMode = document.getElementById('hudMode');
+      const hudScore = document.getElementById('hudScore');
+      const hudLives = document.getElementById('hudLives');
+      const statusBanner = document.getElementById('statusBanner');
+      const launchHint = document.getElementById('launchHint');
+      const goScore = document.getElementById('goScore');
+      const goSub = document.getElementById('goSub');
+      const goRecord = document.getElementById('goRecord');
+      const startBtn = document.getElementById('startBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const menuBtn = document.getElementById('menuBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const muteLabel = document.getElementById('muteLabel');
+    try { if (localStorage.getItem('voltarcade_muted_v1') === '1' && muteLabel) muteLabel.textContent = 'SFX OFF'; } catch (_) {}
+      const diffButtons = Array.from(document.querySelectorAll('.diff-btn'));
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let arenaL = 0, arenaR = width, arenaW = width, arenaTop = 64;
+
+      let state = 'title';
+      let difficultyKey = 'normal';
+      let cfg = DIFFICULTIES[difficultyKey];
+
+      let level = 1;
+      let score = 0;
+      let lives = 3;
+      let combo = 0;
+      let ambientTime = 0;
+      let gameOverTime = 0;
+      let flashAlpha = 0;
+      let shakeTime = 0;
+      let bannerTimer = null;
+
+      // Active powerup timers
+      let wideTimer = 0;
+      let chainTimer = 0;
+      let laserTimer = 0;
+      let laserCooldown = 0;
+
+      const paddle = { x: 0.5, w: 0.24, y: 0.88 };
+      let balls = [];
+      let bricks = [];
+      let drops = [];
+      let lasers = [];
+      let chainBolts = [];
+      let particles = [];
+      let popups = [];
+      let impactBolts = [];
+      let bgMotes = [];
+      let ambientBolts = [];
+      let ambientBoltTimer = 1.6;
+      for (let i = 0; i < 24; i++) {
+        bgMotes.push({
+          x: Math.random(),
+          y: Math.random(),
+          vx: (Math.random() - 0.5) * 0.02,
+          vy: -0.008 - Math.random() * 0.018,
+          r: 0.9 + Math.random() * 1.8,
+          phase: Math.random() * TAU
+        });
+      }
+
+      function spawnImpactSparks(x, y, colHex, count = 7) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * TAU;
+          const spd = 60 + Math.random() * 140;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+            life: 0.18 + Math.random() * 0.18, maxLife: 0.36,
+            size: 1.8, color: colHex
+          });
+        }
+      }
+
+      const keys = { left: false, right: false };
+      let dragging = false;
+      let dragPtrId = null;
+
+      function hashSigned(n) {
+        const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+        return (x - Math.floor(x)) * 2 - 1;
+      }
+
+      function hexToRgb(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function rgbStr(rgb, a = 1) {
+        return a === 1 ? `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` : `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+      }
+
+      function getPalRgb() {
+        const p = cfg.pal;
+        return {
+          bgOuter: hexToRgb(p.bgOuter),
+          bgInner: hexToRgb(p.bgInner),
+          grid: hexToRgb(p.grid),
+          bolt: hexToRgb(p.bolt),
+          boltGlow: hexToRgb(p.boltGlow),
+          boltCore: hexToRgb(p.boltCore),
+          orb: hexToRgb(p.orb),
+          brickA: p.brickA,
+          brickB: p.brickB,
+          armor: p.armor
+        };
+      }
+
+      function showBanner(text, color = '#22b8ff') {
+        statusBanner.textContent = text;
+        statusBanner.style.borderColor = color;
+        statusBanner.classList.add('show');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => statusBanner.classList.remove('show'), 1400);
+      }
+
+      function updateBestLabels() {
+        for (const k of Object.keys(DIFFICULTIES)) {
+          const el = document.getElementById(`best-${k}`);
+          if (el) el.textContent = `BEST ${bestScores[k].toLocaleString('en-US')}`;
+        }
+      }
+
+      function updateHUD() {
+        hudMode.textContent = `${cfg.label} · L${level}`;
+        hudScore.textContent = score.toLocaleString('en-US');
+        hudLives.textContent = '⚡'.repeat(Math.max(0, lives)) || '—';
+        updateBestLabels();
+      }
+
+      function selectDifficulty(key) {
+        if (!DIFFICULTIES[key]) return;
+        difficultyKey = key;
+        cfg = DIFFICULTIES[key];
+        mainTitle.style.textShadow = `0 0 36px ${cfg.titleGlow}`;
+        diffButtons.forEach((b) => b.classList.toggle('active', b.dataset.diff === key));
+        updateHUD();
+      }
+
+      // ============================================================
+      // Brick Level Layouts (6 Distinct Geometric Patterns)
+      // ============================================================
+      function buildLevel(lvl) {
+        bricks = [];
+        drops = [];
+        lasers = [];
+        chainBolts = [];
+        const pat = (lvl - 1) % 6;
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            let place = true;
+            if (pat === 1) {
+              // Diamond Prism
+              place = Math.abs(c - 4) + Math.abs(r - 3.5) <= 4.5;
+            } else if (pat === 2) {
+              // Twin Cores
+              place = c !== 4 && !(r === 0 && (c === 0 || c === 8));
+            } else if (pat === 3) {
+              // Lightning Chevron
+              place = (r + c) % 2 === 0 || r === 0 || r === ROWS - 1;
+            } else if (pat === 4) {
+              // Fortress Ring
+              place = !(r >= 2 && r <= 5 && c >= 3 && c <= 5);
+            } else if (pat === 5) {
+              // Storm Stripes
+              place = r % 2 === 0 || (c % 2 === 1);
+            }
+            if (!place) continue;
+
+            // Brick kind: standard, armored (2-3 hp), or ⚡ Volt Capacitor (triggers chain lightning!)
+            let kind = 'std';
+            let hp = 1;
+            const capRoll = Math.random();
+            if (capRoll < 0.14) {
+              kind = 'volt';
+              hp = 1;
+            } else if (r < 2 + Math.floor(lvl / 3) && Math.random() < 0.35 + lvl * 0.04) {
+              kind = 'armor';
+              hp = lvl >= 4 ? 3 : 2;
+            }
+
+            bricks.push({
+              r, c,
+              kind,
+              hp,
+              maxHp: hp,
+              tone: (r + c) % 2,
+              hitFlash: 0
+            });
+          }
+        }
+      }
+
+      function spawnBallOnPaddle() {
+        const px = arenaL + paddle.x * arenaW;
+        const py = height * paddle.y - 16;
+        balls = [{
+          x: px,
+          y: py,
+          vx: 0,
+          vy: 0,
+          r: 8,
+          stuck: true,
+          trail: []
+        }];
+        launchHint.classList.add('show');
+      }
+
+      function launchStuckBalls() {
+        let launched = false;
+        const spd = Math.min(cfg.maxBallSpeed, cfg.ballSpeed + (level - 1) * 28);
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          if (b.stuck) {
+            b.stuck = false;
+            const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 0.5;
+            b.vx = Math.cos(ang) * spd;
+            b.vy = Math.sin(ang) * spd;
+            launched = true;
+          }
+        }
+        if (launched) {
+          launchHint.classList.remove('show');
+          sound.playPaddle();
+        }
+      }
+
+      function startGame() {
+        sound.ensure();
+        cfg = DIFFICULTIES[difficultyKey];
+        state = 'playing';
+        level = 1;
+        score = 0;
+        lives = 3;
+        combo = 0;
+        wideTimer = chainTimer = laserTimer = 0;
+        paddle.x = 0.5;
+        paddle.w = cfg.paddleWidth;
+        particles = [];
+        popups = [];
+
+        buildLevel(level);
+        spawnBallOnPaddle();
+        updateHUD();
+
+        titleOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        showBanner(`${cfg.label} · LEVEL 1`, cfg.pal.bolt);
+      }
+
+      function nextLevel() {
+        level++;
+        sound.playLevelClear();
+        flashAlpha = 0.45;
+        wideTimer = chainTimer = laserTimer = 0;
+        buildLevel(level);
+        spawnBallOnPaddle();
+        updateHUD();
+        showBanner(`LEVEL ${level}!`, '#ffe066');
+      }
+
+      function triggerGameOver() {
+        state = 'gameover';
+        gameOverTime = performance.now();
+        launchHint.classList.remove('show');
+        let isRec = false;
+        if (score > bestScores[difficultyKey]) {
+          bestScores[difficultyKey] = score;
+          saveBest();
+          isRec = true;
+        }
+        updateBestLabels();
+
+        goScore.textContent = score.toLocaleString('en-US');
+        goSub.textContent = `LEVEL ${level} · ${cfg.label}`;
+        goRecord.textContent = isRec ? '★ NEW RECORD! ★' : `BEST: ${bestScores[difficultyKey].toLocaleString('en-US')}`;
+        gameOverOverlay.classList.remove('hidden');
+        if (window.SparkadeScores) window.SparkadeScores.show({ game: 'zapbrick', score: score, mode: difficultyKey, overlay: gameOverOverlay });
+      }
+
+      function backToMenu() {
+        state = 'title';
+        launchHint.classList.remove('show');
+        gameOverOverlay.classList.add('hidden');
+        titleOverlay.classList.remove('hidden');
+        updateBestLabels();
+      }
+
+      // ============================================================
+      // Brick Layout Geometry Helper
+      // ============================================================
+      function getBrickRect(b) {
+        const pad = 6;
+        const bw = (arenaW - pad * (COLS + 1)) / COLS;
+        const bh = Math.min(28, Math.max(18, height * 0.033));
+        const x = arenaL + pad + b.c * (bw + pad);
+        const y = arenaTop + 14 + b.r * (bh + pad);
+        return { x, y, w: bw, h: bh, cx: x + bw * 0.5, cy: y + bh * 0.5 };
+      }
+
+      function damageBrick(brick, depth = 0) {
+        const idxB = bricks.indexOf(brick);
+        if (idxB === -1) return;
+        brick.hp--;
+        brick.hitFlash = 1.0;
+
+        const rect = getBrickRect(brick);
+        const pal = getPalRgb();
+
+        if (brick.hp > 0) {
+          sound.playBrick(combo);
+          for (let i = 0; i < 6; i++) {
+            const a = Math.random() * TAU;
+            particles.push({
+              x: rect.cx, y: rect.cy,
+              vx: Math.cos(a) * 110, vy: Math.sin(a) * 110,
+              life: 0.25, maxLife: 0.25, size: 2.2, color: '#ffffff'
+            });
+          }
+          return;
+        }
+
+        // Brick destroyed!
+        bricks.splice(idxB, 1);
+        impactBolts.push(
+          { x0: rect.x + 4, y0: rect.cy, x1: rect.cx + (Math.random() - 0.5) * 18, y1: rect.cy + (Math.random() - 0.5) * 28, life: 0.2, maxLife: 0.2, seed: Math.random() * 999 },
+          { x0: rect.x + rect.w - 4, y0: rect.cy, x1: rect.cx + (Math.random() - 0.5) * 18, y1: rect.cy + (Math.random() - 0.5) * 28, life: 0.2, maxLife: 0.2, seed: Math.random() * 999 }
+        );
+        combo++;
+        const pts = (brick.kind === 'volt' ? 250 : (brick.kind === 'armor' ? 200 : 100)) + Math.min(200, combo * 15);
+        score += pts;
+        if (score > bestScores[difficultyKey]) {
+          bestScores[difficultyKey] = score;
+          saveBest();
+        }
+        updateHUD();
+
+        for (let i = 0; i < 12; i++) {
+          const a = Math.random() * TAU;
+          const spd = 60 + Math.random() * 190;
+          particles.push({
+            x: rect.cx, y: rect.cy,
+            vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+            life: 0.35 + Math.random() * 0.25, maxLife: 0.6,
+            size: 2.4,
+            color: brick.kind === 'volt' ? '#ffe066' : (i % 2 === 0 ? '#ffffff' : rgbStr(pal.bolt))
+          });
+        }
+
+        // Drop power-up capsule
+        if (Math.random() < cfg.dropChance && drops.length < 4) {
+          const pDef = POWERUPS[Math.floor(Math.random() * POWERUPS.length)];
+          drops.push({
+            x: rect.cx,
+            y: rect.cy,
+            vy: 175,
+            type: pDef.type,
+            label: pDef.label,
+            color: pDef.color
+          });
+        }
+
+        // CHAIN LIGHTNING CASCADE! (Volt Capacitor brick OR active CHAIN power-up!)
+        const shouldChain = (brick.kind === 'volt' || (chainTimer > 0 && depth === 0)) && depth < 3;
+        if (shouldChain && bricks.length > 0) {
+          sound.playChainZap();
+          shakeTime = Math.max(shakeTime, 0.14);
+          const jumpCount = brick.kind === 'volt' ? 3 : 2;
+          const sorted = bricks
+            .map((other) => {
+              const r2 = getBrickRect(other);
+              return { other, rect: r2, dist: Math.hypot(r2.cx - rect.cx, r2.cy - rect.cy) };
+            })
+            .filter((o) => o.dist < Math.max(rect.w * 2.6, 150))
+            .sort((a, b) => a.dist - b.dist)
+            .slice(0, jumpCount);
+
+          for (let j = 0; j < sorted.length; j++) {
+            const target = sorted[j];
+            chainBolts.push({
+              x0: rect.cx, y0: rect.cy,
+              x1: target.rect.cx, y1: target.rect.cy,
+              life: 0.28, maxLife: 0.28,
+              seed: Math.random() * 1000,
+              gold: brick.kind === 'volt'
+            });
+            damageBrick(target.other, depth + 1);
+          }
+        } else {
+          sound.playBrick(combo);
+        }
+      }
+
+      // ============================================================
+      // Resize & Input
+      // ============================================================
+      function handleResize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        arenaW = Math.min(width, 620);
+        arenaL = (width - arenaW) * 0.5;
+        arenaR = arenaL + arenaW;
+        arenaTop = 66;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+      }
+      window.addEventListener('resize', handleResize);
+      handleResize();
+
+      function setPaddleFromClientX(cx) {
+        const halfW = paddle.w * 0.5;
+        const norm = (cx - arenaL) / arenaW;
+        paddle.x = Math.max(halfW, Math.min(1 - halfW, norm));
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state !== 'playing') return;
+        sound.ensure();
+        dragging = true;
+        dragPtrId = e.pointerId;
+        setPaddleFromClientX(e.clientX);
+        launchStuckBalls();
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (state !== 'playing') return;
+        if (dragging && e.pointerId === dragPtrId) {
+          setPaddleFromClientX(e.clientX);
+        } else if (e.pointerType === 'mouse') {
+          setPaddleFromClientX(e.clientX);
+        }
+      });
+      window.addEventListener('pointerup', (e) => {
+        if (e.pointerId === dragPtrId) { dragging = false; dragPtrId = null; }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          keys.left = true;
+          if (state === 'title') {
+            const ks = Object.keys(DIFFICULTIES);
+            selectDifficulty(ks[(ks.indexOf(difficultyKey) - 1 + ks.length) % ks.length]);
+          }
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          keys.right = true;
+          if (state === 'title') {
+            const ks = Object.keys(DIFFICULTIES);
+            selectDifficulty(ks[(ks.indexOf(difficultyKey) + 1) % ks.length]);
+          }
+        } else if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          if (state === 'title') startGame();
+          else if (state === 'playing') launchStuckBalls();
+          else if (state === 'gameover' && performance.now() - gameOverTime > 320) startGame();
+        } else if (e.code === 'Escape') {
+          if (state === 'gameover' || state === 'playing') backToMenu();
+        } else if (e.code === 'KeyM') {
+          const m = sound.toggleMute();
+          muteLabel.textContent = m ? 'SFX OFF' : 'SFX ON';
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      });
+
+      diffButtons.forEach((b) => b.addEventListener('click', () => selectDifficulty(b.dataset.diff)));
+      startBtn.addEventListener('click', startGame);
+      retryBtn.addEventListener('click', startGame);
+      menuBtn.addEventListener('click', backToMenu);
+      muteBtn.addEventListener('click', () => {
+        const m = sound.toggleMute();
+        muteLabel.textContent = m ? 'SFX OFF' : 'SFX ON';
+        muteBtn.blur();
+      });
+
+      // ============================================================
+      // Update Simulation
+      // ============================================================
+      function update(dt) {
+        ambientTime += dt;
+        flashAlpha = Math.max(0, flashAlpha - dt * 2.2);
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          p.vx *= 0.94; p.vy *= 0.94;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = chainBolts.length - 1; i >= 0; i--) {
+          chainBolts[i].life -= dt;
+          if (chainBolts[i].life <= 0) chainBolts.splice(i, 1);
+        }
+        for (let i = impactBolts.length - 1; i >= 0; i--) {
+          impactBolts[i].life -= dt;
+          if (impactBolts[i].life <= 0) impactBolts.splice(i, 1);
+        }
+        for (let i = 0; i < bgMotes.length; i++) {
+          const m = bgMotes[i];
+          m.x += m.vx * dt;
+          m.y += m.vy * dt;
+          if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
+          if (m.x < -0.02) m.x = 1.02;
+          else if (m.x > 1.02) m.x = -0.02;
+        }
+        ambientBoltTimer -= dt;
+        if (ambientBoltTimer <= 0) {
+          ambientBoltTimer = 1.5 + Math.random() * 2.6;
+          const leftSide = Math.random() < 0.5;
+          const ax1 = leftSide ? Math.random() * Math.max(40, arenaL) : arenaR + Math.random() * Math.max(40, width - arenaR);
+          const ay1 = arenaTop + Math.random() * (height * 0.65);
+          const ax2 = leftSide ? arenaL : arenaR;
+          const ay2 = ay1 + (Math.random() - 0.5) * 140;
+          ambientBolts.push({ x0: ax1, y0: ay1, x1: ax2, y1: ay2, life: 0.22, maxLife: 0.22, seed: Math.random() * 999 });
+        }
+        for (let i = ambientBolts.length - 1; i >= 0; i--) {
+          ambientBolts[i].life -= dt;
+          if (ambientBolts[i].life <= 0) ambientBolts.splice(i, 1);
+        }
+        for (let i = popups.length - 1; i >= 0; i--) {
+          popups[i].y -= 36 * dt;
+          popups[i].life -= dt;
+          if (popups[i].life <= 0) popups.splice(i, 1);
+        }
+        for (let i = 0; i < bricks.length; i++) {
+          if (bricks[i].hitFlash > 0) bricks[i].hitFlash = Math.max(0, bricks[i].hitFlash - dt * 5);
+        }
+
+        if (state !== 'playing') return;
+
+        // Powerup timers
+        if (wideTimer > 0) wideTimer = Math.max(0, wideTimer - dt);
+        if (chainTimer > 0) chainTimer = Math.max(0, chainTimer - dt);
+        if (laserTimer > 0) laserTimer = Math.max(0, laserTimer - dt);
+
+        const targetW = cfg.paddleWidth * (wideTimer > 0 ? 1.48 : 1.0);
+        paddle.w += (targetW - paddle.w) * Math.min(1, dt * 10);
+
+        const kDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        if (kDir !== 0) {
+          paddle.x += kDir * 1.15 * dt;
+        }
+        const halfW = paddle.w * 0.5;
+        paddle.x = Math.max(halfW, Math.min(1 - halfW, paddle.x));
+
+        const padPxX = arenaL + paddle.x * arenaW;
+        const padPxW = paddle.w * arenaW;
+        const padPxY = height * paddle.y;
+
+        // Twin Laser Railgun auto-fire
+        if (laserTimer > 0 && balls.some((b) => !b.stuck)) {
+          laserCooldown -= dt;
+          if (laserCooldown <= 0) {
+            laserCooldown = 0.28;
+            lasers.push({ x: padPxX - padPxW * 0.42, y: padPxY - 10, vy: -760 });
+            lasers.push({ x: padPxX + padPxW * 0.42, y: padPxY - 10, vy: -760 });
+            sound.playLaser();
+          }
+        }
+
+        for (let i = lasers.length - 1; i >= 0; i--) {
+          const l = lasers[i];
+          l.y += l.vy * dt;
+          if (l.y < arenaTop) { lasers.splice(i, 1); continue; }
+          for (let j = bricks.length - 1; j >= 0; j--) {
+            const r = getBrickRect(bricks[j]);
+            if (l.x >= r.x && l.x <= r.x + r.w && l.y >= r.y && l.y <= r.y + r.h) {
+              damageBrick(bricks[j], 0);
+              lasers.splice(i, 1);
+              break;
+            }
+          }
+        }
+
+        // Update falling Power-Up capsules
+        for (let i = drops.length - 1; i >= 0; i--) {
+          const d = drops[i];
+          d.y += d.vy * dt;
+          if (d.y > height + 30) { drops.splice(i, 1); continue; }
+          if (Math.abs(d.y - padPxY) < 18 && Math.abs(d.x - padPxX) < padPxW * 0.5 + 14) {
+            sound.playPowerup();
+            showBanner(d.label, d.color);
+            if (d.type === 'WIDE') wideTimer = 12;
+            else if (d.type === 'CHAIN') chainTimer = 10;
+            else if (d.type === 'LASER') laserTimer = 9;
+            else if (d.type === 'MULTI') {
+              const cur = balls.slice();
+              for (let k = 0; k < cur.length && balls.length < 7; k++) {
+                const src = cur[k];
+                if (src.stuck) continue;
+                const spd = Math.hypot(src.vx, src.vy) || cfg.ballSpeed;
+                const baseA = Math.atan2(src.vy, src.vx);
+                [-0.32, 0.32].forEach((off) => {
+                  balls.push({
+                    x: src.x, y: src.y,
+                    vx: Math.cos(baseA + off) * spd,
+                    vy: Math.sin(baseA + off) * spd,
+                    r: src.r, stuck: false, trail: []
+                  });
+                });
+              }
+            }
+            drops.splice(i, 1);
+          }
+        }
+
+        // Update Plasma Balls
+        for (let i = balls.length - 1; i >= 0; i--) {
+          const b = balls[i];
+          if (b.stuck) {
+            b.x = padPxX;
+            b.y = padPxY - 16;
+            continue;
+          }
+
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.trail.push({ x: b.x, y: b.y });
+          if (b.trail.length > 12) b.trail.shift();
+
+          // Arena walls (with electric bounce sparks)
+          if (b.x - b.r < arenaL) {
+            b.x = arenaL + b.r; b.vx = Math.abs(b.vx);
+            spawnImpactSparks(arenaL, b.y, cfg.pal.bolt, 6);
+          }
+          if (b.x + b.r > arenaR) {
+            b.x = arenaR - b.r; b.vx = -Math.abs(b.vx);
+            spawnImpactSparks(arenaR, b.y, cfg.pal.bolt, 6);
+          }
+          if (b.y - b.r < arenaTop) {
+            b.y = arenaTop + b.r; b.vy = Math.abs(b.vy);
+            spawnImpactSparks(b.x, arenaTop, cfg.pal.bolt, 6);
+          }
+
+          // Paddle bounce
+          if (b.vy > 0 && b.y + b.r >= padPxY - 7 && b.y - b.r <= padPxY + 10) {
+            if (b.x >= padPxX - padPxW * 0.5 - b.r && b.x <= padPxX + padPxW * 0.5 + b.r) {
+              const hitNorm = Math.max(-1, Math.min(1, (b.x - padPxX) / (padPxW * 0.5)));
+              const spd = Math.min(cfg.maxBallSpeed, Math.hypot(b.vx, b.vy) * 1.012);
+              const bounceAng = -Math.PI * 0.5 + hitNorm * 1.12;
+              b.vx = Math.cos(bounceAng) * spd;
+              b.vy = Math.sin(bounceAng) * spd;
+              b.y = padPxY - 7 - b.r;
+              combo = 0;
+              spawnImpactSparks(b.x, padPxY - 4, '#ffffff', 9);
+              impactBolts.push({
+                x0: b.x, y0: padPxY,
+                x1: b.x + (Math.random() - 0.5) * 44, y1: padPxY - 26,
+                life: 0.16, maxLife: 0.16, seed: Math.random() * 500
+              });
+              sound.playPaddle();
+            }
+          }
+
+          // Brick collisions
+          for (let j = bricks.length - 1; j >= 0; j--) {
+            const br = bricks[j];
+            const r = getBrickRect(br);
+            const nearX = Math.max(r.x, Math.min(b.x, r.x + r.w));
+            const nearY = Math.max(r.y, Math.min(b.y, r.y + r.h));
+            const dx = b.x - nearX;
+            const dy = b.y - nearY;
+            if (dx * dx + dy * dy <= b.r * b.r) {
+              if (Math.abs(dx) > Math.abs(dy)) b.vx = -b.vx;
+              else b.vy = -b.vy;
+              // Guard against nearly horizontal infinite loops
+              if (Math.abs(b.vy) < 95) b.vy = (b.vy >= 0 ? 1 : -1) * 95;
+              damageBrick(br, 0);
+              break;
+            }
+          }
+
+          // Bottom miss
+          if (b.y - b.r > height + 20) {
+            balls.splice(i, 1);
+          }
+        }
+
+        if (balls.length === 0) {
+          lives--;
+          sound.playLoseLife();
+          shakeTime = 0.3;
+          flashAlpha = 0.45;
+          updateHUD();
+          if (lives <= 0) {
+            triggerGameOver();
+          } else {
+            wideTimer = chainTimer = laserTimer = 0;
+            spawnBallOnPaddle();
+            showBanner(`${lives} LEFT`, '#ff4d6d');
+          }
+          return;
+        }
+
+        if (bricks.length === 0) {
+          nextLevel();
+        }
+      }
+
+      // ============================================================
+      // Fractal Lightning Helpers
+      // ============================================================
+      function buildBoltPath(x0, y0, x1, y1, depth, jitter, seed, chaos) {
+        let pts = [[x0, y0], [x1, y1]];
+        let disp = jitter;
+        let s = seed;
+        const lvls = Math.max(1, Math.min(3, depth));
+        for (let d = 0; d < lvls; d++) {
+          const next = [pts[0]];
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], b = pts[i + 1];
+            const dx = b[0] - a[0], dy = b[1] - a[1];
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len, ny = dx / len;
+            s += 13.37;
+            const splitT = 0.5 + hashSigned(s) * (0.2 + chaos * 0.09);
+            s += 29.11;
+            const r = hashSigned(s);
+            const sign = r >= 0 ? 1 : -1;
+            const mag = Math.pow(Math.abs(r), 1.35 - chaos * 0.45);
+            const off = sign * mag * disp;
+            next.push([a[0] + dx * splitT + nx * off, a[1] + dy * splitT + ny * off]);
+            next.push(b);
+          }
+          pts = next;
+          disp *= (0.54 + chaos * 0.1);
+        }
+        return pts;
+      }
+
+      function strokeBolt(pts, glowRgb, bodyRgb, coreRgb, widthMult, alpha) {
+        const trace = () => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        };
+        ctx.lineJoin = 'miter';
+        ctx.miterLimit = 5;
+        ctx.lineCap = 'round';
+        trace(); ctx.strokeStyle = rgbStr(glowRgb, 0.24 * alpha); ctx.lineWidth = 8.5 * widthMult; ctx.stroke();
+        trace(); ctx.strokeStyle = rgbStr(bodyRgb, 0.88 * alpha); ctx.lineWidth = 3.0 * widthMult; ctx.stroke();
+        trace(); ctx.strokeStyle = rgbStr(coreRgb, 0.96 * alpha); ctx.lineWidth = 1.2 * widthMult; ctx.stroke();
+      }
+
+      // ============================================================
+      // Render
+      // ============================================================
+      function draw() {
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const pal = getPalRgb();
+        const bCfg = cfg.bolt;
+        const flickerTick = Math.floor(ambientTime * bCfg.flickerHz);
+
+        // Dynamic storm nebula following paddle/ball subtly
+        const focusX = balls.length > 0 ? balls[0].x : (arenaL + paddle.x * arenaW);
+        const focusY = balls.length > 0 ? balls[0].y : height * 0.48;
+        const driftX = width * 0.5 + (focusX - width * 0.5) * 0.2 + Math.sin(ambientTime * 0.6) * 26;
+        const driftY = height * 0.44 + (focusY - height * 0.5) * 0.16 + Math.cos(ambientTime * 0.5) * 20;
+
+        const bgGrad = ctx.createRadialGradient(driftX, driftY, 18, width * 0.5, height * 0.46, Math.hypot(width, height) * 0.68);
+        bgGrad.addColorStop(0, rgbStr(pal.bgInner));
+        bgGrad.addColorStop(0.62, rgbStr(pal.bgOuter));
+        bgGrad.addColorStop(1, '#010206');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Distant ambient storm arcs
+        for (let i = 0; i < ambientBolts.length; i++) {
+          const ab = ambientBolts[i];
+          const a = Math.max(0, ab.life / ab.maxLife) * 0.35;
+          const pts = buildBoltPath(ab.x0, ab.y0, ab.x1, ab.y1, 2, 16, ab.seed + flickerTick * 7, 0.75);
+          strokeBolt(pts, pal.boltGlow, pal.bolt, pal.boltCore, 0.45, a);
+        }
+
+        // Floating dark plasma motes
+        for (let i = 0; i < bgMotes.length; i++) {
+          const m = bgMotes[i];
+          const tw = 0.3 + 0.7 * Math.abs(Math.sin(ambientTime * 2.0 + m.phase));
+          ctx.fillStyle = rgbStr(pal.boltCore, tw * 0.28);
+          ctx.beginPath();
+          ctx.arc(m.x * width, m.y * height, m.r, 0, TAU);
+          ctx.fill();
+        }
+
+        let sx = 0, sy = 0;
+        if (shakeTime > 0) {
+          const m = 8 * (shakeTime / 0.3);
+          sx = (Math.random() * 2 - 1) * m;
+          sy = (Math.random() * 2 - 1) * m;
+        }
+        ctx.translate(sx, sy);
+
+        // Subtle slowly rotating concentric Arc radar rings in arena center
+        const cx = width * 0.5, cy = height * 0.52;
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let k = 0; k < 3; k++) {
+          const rad = 75 + k * 85;
+          ctx.save();
+          ctx.rotate(ambientTime * (k % 2 === 0 ? 0.18 : -0.14) + k);
+          ctx.setLineDash([rad * 0.34, rad * 0.22]);
+          ctx.beginPath();
+          ctx.arc(0, 0, rad, 0, TAU);
+          ctx.strokeStyle = rgbStr(pal.grid, 0.055);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Top & side arena LIVE LIGHTNING RAILS
+        const railJag = 2.4 + bCfg.chaos * 2.2;
+        const leftRail = buildBoltPath(arenaL, height, arenaL, arenaTop, 2, railJag, flickerTick * 5 + 11, bCfg.chaos * 0.7);
+        const topRail = buildBoltPath(arenaL, arenaTop, arenaR, arenaTop, 2, railJag, flickerTick * 5 + 23, bCfg.chaos * 0.7);
+        const rightRail = buildBoltPath(arenaR, arenaTop, arenaR, height, 2, railJag, flickerTick * 5 + 37, bCfg.chaos * 0.7);
+        strokeBolt(leftRail, pal.boltGlow, pal.bolt, pal.boltCore, 0.42, 0.68);
+        strokeBolt(topRail, pal.boltGlow, pal.bolt, pal.boltCore, 0.42, 0.68);
+        strokeBolt(rightRail, pal.boltGlow, pal.bolt, pal.boltCore, 0.42, 0.68);
+
+        // Corner Arc nodes on arena top corners
+        for (const [nx, ny] of [[arenaL, arenaTop], [arenaR, arenaTop]]) {
+          ctx.fillStyle = rgbStr(pal.bolt, 0.35);
+          ctx.beginPath(); ctx.arc(nx, ny, 7, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(nx, ny, 2.8, 0, TAU); ctx.fill();
+        }
+
+        // 1. PURE LIGHTNING-RECTANGLE BRICKS! (All 4 sides forged from live fractal bolts — color & jaggedness scale with difficulty!)
+        const isNormal = difficultyKey === 'normal';
+        const isFast = difficultyKey === 'fast';
+        const edgeJagH = isNormal ? 2.1 : (isFast ? 3.9 : 5.8);
+        const edgeJagV = isNormal ? 1.5 : (isFast ? 2.8 : 4.2);
+        const edgeDepthH = isNormal ? 2 : (isFast ? 2 : 3);
+        const edgeDepthV = isNormal ? 1 : 2;
+        const edgeChaos = bCfg.chaos;
+
+        const buckets = {
+          A: { col: pal.brickA, paths: [] },
+          B: { col: pal.brickB, paths: [] },
+          ARMOR: { col: isNormal ? [155, 220, 255] : (isFast ? [255, 165, 175] : [228, 170, 255]), paths: [] },
+          VOLT: { col: [255, 206, 48], paths: [] },
+          FLASH: { col: [255, 255, 255], paths: [] }
+        };
+
+        for (let i = 0; i < bricks.length; i++) {
+          const br = bricks[i];
+          const r = getBrickRect(br);
+          const isFlash = br.hitFlash > 0.1;
+          const isVolt = br.kind === 'volt';
+          const isArmor = br.kind === 'armor';
+          const bKey = isFlash ? 'FLASH' : (isVolt ? 'VOLT' : (isArmor ? 'ARMOR' : (br.tone === 0 ? 'A' : 'B')));
+          const col = buckets[bKey].col;
+
+          // Subtle inner plasma tint so the lightning rectangle reads crisply
+          ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${isFlash ? 0.34 : (isVolt ? 0.16 : (isArmor ? 0.12 : 0.08))})`;
+          ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+
+          const x0 = r.x + 1, y0 = r.y + 1;
+          const x1 = r.x + r.w - 1, y1 = r.y + r.h - 1;
+
+          // Per-brick staggered flicker tick (faster on FAST & EXTREME!)
+          const brickTick = Math.floor(ambientTime * (bCfg.flickerHz * 0.72) + br.r * 4.3 + br.c * 6.7);
+          const seedBase = br.r * 73.1 + br.c * 19.7 + brickTick * 13.7;
+          const mult = isVolt ? 1.25 : 1.0;
+
+          // All 4 sides of the brick rectangle built from fractal lightning!
+          buckets[bKey].paths.push(
+            buildBoltPath(x0, y0, x1, y0, edgeDepthH, edgeJagH * mult, seedBase + 1.1, edgeChaos),
+            buildBoltPath(x1, y0, x1, y1, edgeDepthV, edgeJagV * mult, seedBase + 17.3, edgeChaos),
+            buildBoltPath(x1, y1, x0, y1, edgeDepthH, edgeJagH * mult, seedBase + 33.7, edgeChaos),
+            buildBoltPath(x0, y1, x0, y0, edgeDepthV, edgeJagV * mult, seedBase + 51.9, edgeChaos)
+          );
+
+          // Tiny glowing corner discharge nodes where the 4 lightning sides meet
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(x0 - 1, y0 - 1, 2, 2);
+          ctx.fillRect(x1 - 1, y0 - 1, 2, 2);
+          ctx.fillRect(x0 - 1, y1 - 1, 2, 2);
+          ctx.fillRect(x1 - 1, y1 - 1, 2, 2);
+
+          if (isVolt) {
+            // Overcharged golden Volt Capacitor: glowing core + crossed interior lightning!
+            const pulse = 0.85 + 0.25 * Math.sin(ambientTime * 11 + br.c);
+            ctx.fillStyle = 'rgba(255, 206, 48, 0.34)';
+            ctx.beginPath(); ctx.arc(r.cx, r.cy, r.h * 0.44 * pulse, 0, TAU); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(r.cx, r.cy, r.h * 0.18 * pulse, 0, TAU); ctx.fill();
+
+            buckets[bKey].paths.push(
+              buildBoltPath(x0 + 2, y0 + 2, x1 - 2, y1 - 2, 2, edgeJagH * 0.9, seedBase + 71.1, Math.min(1, edgeChaos + 0.2)),
+              buildBoltPath(x0 + 2, y1 - 2, x1 - 2, y0 + 2, 2, edgeJagH * 0.9, seedBase + 89.3, Math.min(1, edgeChaos + 0.2))
+            );
+          } else if (isArmor && br.hp >= 2) {
+            // Armored extra HP shown via interior lightning bracing (2 HP = horizontal bolt, 3 HP = crossed X bolts!)
+            if (br.hp >= 3) {
+              buckets[bKey].paths.push(
+                buildBoltPath(x0 + 2, y0 + 2, x1 - 2, y1 - 2, 2, edgeJagH * 0.65, seedBase + 63.1, edgeChaos),
+                buildBoltPath(x0 + 2, y1 - 2, x1 - 2, y0 + 2, 2, edgeJagH * 0.65, seedBase + 79.5, edgeChaos)
+              );
+            } else {
+              buckets[bKey].paths.push(
+                buildBoltPath(x0 + 2, r.cy, x1 - 2, r.cy, 2, edgeJagH * 0.7, seedBase + 63.1, edgeChaos)
+              );
+            }
+          }
+        }
+
+        // Stroke all brick lightning-rectangle buckets in batched 3-layer glow passes (locked 60 FPS!)
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const key of ['A', 'B', 'ARMOR', 'VOLT', 'FLASH']) {
+          const bk = buckets[key];
+          if (bk.paths.length === 0) continue;
+          const traceBucket = () => {
+            ctx.beginPath();
+            for (let i = 0; i < bk.paths.length; i++) {
+              const pts = bk.paths[i];
+              ctx.moveTo(pts[0][0], pts[0][1]);
+              for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+            }
+            ctx.stroke();
+          };
+          const c = bk.col;
+          const isVoltB = key === 'VOLT';
+          const isArmorB = key === 'ARMOR';
+          ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${isVoltB ? 0.34 : 0.25})`;
+          ctx.lineWidth = isVoltB ? 7.6 : (isArmorB ? 6.4 : 6.2);
+          traceBucket();
+
+          ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},0.92)`;
+          ctx.lineWidth = isVoltB ? 2.6 : (isArmorB ? 2.3 : 2.1);
+          traceBucket();
+
+          ctx.strokeStyle = 'rgba(255,255,255,0.96)';
+          ctx.lineWidth = isVoltB ? 1.15 : 0.95;
+          traceBucket();
+        }
+        ctx.restore();
+
+        // 2. Chain-Lightning Cascade Bolts & Impact Sparks!
+        for (let i = 0; i < chainBolts.length; i++) {
+          const cb = chainBolts[i];
+          const a = Math.max(0, cb.life / cb.maxLife);
+          const pts = buildBoltPath(cb.x0, cb.y0, cb.x1, cb.y1, bCfg.depth, 10, cb.seed + flickerTick * 13, 0.85);
+          const glow = cb.gold ? [255, 165, 0] : pal.boltGlow;
+          const body = cb.gold ? [255, 224, 90] : pal.bolt;
+          strokeBolt(pts, glow, body, [255, 255, 255], 0.95, a);
+        }
+        for (let i = 0; i < impactBolts.length; i++) {
+          const ib = impactBolts[i];
+          const a = Math.max(0, ib.life / ib.maxLife);
+          const pts = buildBoltPath(ib.x0, ib.y0, ib.x1, ib.y1, 2, 7, ib.seed + flickerTick * 11, 0.8);
+          strokeBolt(pts, pal.boltGlow, pal.bolt, [255, 255, 255], 0.6, a);
+        }
+
+        // 3. Falling Power-Up Capsules
+        for (let i = 0; i < drops.length; i++) {
+          const d = drops[i];
+          ctx.fillStyle = 'rgba(5, 10, 24, 0.9)';
+          ctx.strokeStyle = d.color;
+          ctx.lineWidth = 2;
+          ctx.fillRect(d.x - 28, d.y - 10, 56, 20);
+          ctx.strokeRect(d.x - 28, d.y - 10, 56, 20);
+          ctx.fillStyle = d.color;
+          ctx.font = '800 10px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(d.label, d.x, d.y + 1);
+        }
+
+        // 4. Twin Laser Railgun Bolts
+        for (let i = 0; i < lasers.length; i++) {
+          const l = lasers[i];
+          const pts = buildBoltPath(l.x, l.y, l.x, l.y + 18, 1, 2.2, flickerTick * 9 + i, 0.7);
+          strokeBolt(pts, [255, 30, 70], [255, 70, 100], [255, 255, 255], 0.55, 1);
+        }
+
+        // 5. Pure Arc-Beam Lightning Paddle (End-cap electrodes + twin crackling arcs!)
+        const padPxX = arenaL + paddle.x * arenaW;
+        const padPxW = paddle.w * arenaW;
+        const padPxY = height * paddle.y;
+        const pL = padPxX - padPxW * 0.5;
+        const pR = padPxX + padPxW * 0.5;
+
+        // Subtle plasma field behind paddle arc
+        ctx.fillStyle = rgbStr(pal.bolt, 0.14);
+        ctx.fillRect(pL + 6, padPxY - 6, padPxW - 12, 12);
+
+        // Twin heavy Arc end-caps
+        ctx.fillStyle = rgbStr(pal.bolt, 0.92);
+        ctx.fillRect(pL, padPxY - 8, 9, 16);
+        ctx.fillRect(pR - 9, padPxY - 8, 9, 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(pL + 7, padPxY - 4, 3, 8);
+        ctx.fillRect(pR - 10, padPxY - 4, 3, 8);
+
+        const padBolt1 = buildBoltPath(pL + 9, padPxY - 2, pR - 9, padPxY - 2, bCfg.depth, 4.2, flickerTick * 17, bCfg.chaos);
+        const padBolt2 = buildBoltPath(pL + 9, padPxY + 2, pR - 9, padPxY + 2, 2, 3.6, flickerTick * 17 + 31, bCfg.chaos);
+        strokeBolt(padBolt1, pal.boltGlow, pal.bolt, pal.boltCore, 0.82, 0.98);
+        strokeBolt(padBolt2, pal.boltGlow, pal.bolt, pal.boltCore, 0.45, 0.72);
+
+        // Twin Laser turrets on paddle ends when active
+        if (laserTimer > 0) {
+          ctx.fillStyle = '#ff4d6d';
+          ctx.fillRect(pL + 2, padPxY - 14, 6, 7);
+          ctx.fillRect(pR - 8, padPxY - 14, 6, 7);
+        }
+
+        // 6. Glowing Plasma Balls with micro-lightning trail
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          const orbRgb = chainTimer > 0 ? [255, 224, 102] : pal.orb;
+          if (b.trail.length > 1) {
+            for (let k = 1; k < b.trail.length; k++) {
+              const t = k / b.trail.length;
+              ctx.beginPath();
+              ctx.moveTo(b.trail[k - 1].x, b.trail[k - 1].y);
+              ctx.lineTo(b.trail[k].x, b.trail[k].y);
+              ctx.strokeStyle = rgbStr(orbRgb, t * t * 0.7);
+              ctx.lineWidth = t * 11;
+              ctx.lineCap = 'round';
+              ctx.stroke();
+            }
+            const tHead = b.trail[b.trail.length - 1];
+            const tTail = b.trail[Math.max(0, b.trail.length - 6)];
+            if (Math.hypot(tHead.x - tTail.x, tHead.y - tTail.y) > 8) {
+              const tBolt = buildBoltPath(tTail.x, tTail.y, tHead.x, tHead.y, 1, 4.5, flickerTick * 13 + i * 7, 0.8);
+              strokeBolt(tBolt, orbRgb, orbRgb, [255, 255, 255], 0.42, 0.78);
+            }
+          }
+
+          const g = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, 20);
+          g.addColorStop(0, rgbStr(orbRgb, 0.95));
+          g.addColorStop(0.45, rgbStr(orbRgb, 0.32));
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 20, 0, TAU);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, TAU);
+          ctx.fillStyle = rgbStr(orbRgb);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r * 0.52, 0, TAU);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+
+        // Particles
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, TAU);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        if (flashAlpha > 0.008) {
+          ctx.fillStyle = `rgba(235, 248, 255, ${flashAlpha})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        ctx.restore();
+      }
+
+      selectDifficulty('normal');
+      buildLevel(1);
+
+      let lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
