@@ -1,6 +1,6 @@
 # Ein Sparkade-Spiel auf den PicoBoy Color Plus bringen
 
-SPARKADE (sparkade.de) ist Jans Sammlung von 16 Arcade-Spielen im Browser: dunkelblau,
+SPARKADE (sparkade.de) ist Jans Sammlung von 21 Arcade-Spielen im Browser: dunkelblau,
 leuchtende Linien, schräge Kästen, drei Modi (NORMAL blau, FAST rot, EXTREME violett).
 Hier entsteht dieselbe Sammlung als **eine Firmware in C** für den PicoBoy Color Plus
 (RP2350, 150 MHz, mit FPU; Display 240×280 hochkant; Joystick, Tasten A und B; Piezo).
@@ -14,8 +14,8 @@ ein `sp_game_t` füllt. Dort liegt jetzt ein Platzhalter; du ersetzt ihn durch d
 1. `src/sp.h` vollständig: das ist die ganze Schnittstelle, mit Erklärungen.
 2. Den Platzhalter `src/games/NAME.c`: so ist ein Spiel eingehängt.
 3. Das Original: `original/NAME.html` (eine Datei, JavaScript mit Canvas; das Spiel steht im
-   `<script>`). Bilder davon: `original/bilder/NAME_1.png` (Startkarte), `_2.png`, `_3.png`,
-   aufgenommen in 360×420. Die Startseite der Sammlung: `original/bilder/00_start.png`.
+   `<script>`). Bilder davon: `original/bilder/NAME_1.png` (Startkarte), `_2.png`, `_3.png`
+   (bei den neueren Spielen bis `_5.png`), aufgenommen in 360×420. Die Startseite der Sammlung: `original/bilder/00_start.png`.
 4. Bei Bedarf `src/sp_gfx.c` (wie teuer ist was) und `src/sp_core.c` (was das Gerüst schon tut).
 
 ## Was „umsetzen“ heißt

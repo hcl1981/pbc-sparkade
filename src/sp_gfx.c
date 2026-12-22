@@ -1,6 +1,7 @@
 /* sp_gfx.c -- drawing into the frame; everything clips to the screen. */
 #include <math.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include "sp.h"
@@ -15,6 +16,34 @@ sp_theme_t sp_th;
  * There are five bits of room, hence 32 steps of brightness. */
 static inline uint32_t spread(px_t c) { return ((uint32_t)c | (uint32_t)c << 16) & 0x07E0F81Fu; }
 static inline px_t gather(uint32_t v) { v &= 0x07E0F81Fu; return (px_t)(v | v >> 16); }
+
+/* The sum of two spread colours as a pixel: light on light, stopping at
+ * white. A colour that overflows shows in the bit above it; that is rare,
+ * so the usual way through is short. Gives what sp_add() gives. */
+static inline __attribute__((always_inline)) px_t lit(uint32_t v)
+{
+    uint32_t over = v & 0x08010020u;
+    if (__builtin_expect(over != 0, 0)) {
+        uint32_t g = over & 0x08000000u, rb = over & 0x00010020u;
+        v |= (g - (g >> 6)) | (rb - (rb >> 5));
+    }
+    return gather(v);
+}
+
+/* n pixels of one colour, two at a time */
+typedef uint32_t __attribute__((may_alias)) pair_t;
+static void fill16(px_t *p, int n, px_t c)
+{
+    if (n <= 0)
+        return;
+    if ((uintptr_t)p & 2) { *p++ = c; n--; }
+    const uint32_t cc = (uint32_t)c << 16 | c;
+    pair_t *q = (pair_t *)(void *)p;
+    for (; n >= 8; n -= 8, q += 4) { q[0] = cc; q[1] = cc; q[2] = cc; q[3] = cc; }
+    for (; n >= 2; n -= 2) *q++ = cc;
+    if (n)
+        *(px_t *)(void *)q = c;
+}
 
 px_t sp_scale(px_t c, int t)
 {
@@ -39,8 +68,7 @@ bool sp_corner(int x, int y)
 /* ---- plain ------------------------------------------------------------------ */
 void sp_clear(px_t c)
 {
-    for (int i = 0; i < SP_W * SP_H; i++)
-        sp_fb[i] = c;
+    fill16(sp_fb, SP_W * SP_H, c);
 }
 
 static inline bool clip_rect(int *x, int *y, int *w, int *h)
@@ -56,21 +84,19 @@ void sp_fill(int x, int y, int w, int h, px_t c)
 {
     if (!clip_rect(&x, &y, &w, &h))
         return;
-    for (int j = 0; j < h; j++) {
-        px_t *p = sp_fb + (y + j) * SP_W + x;
-        for (int i = 0; i < w; i++)
-            p[i] = c;
-    }
+    for (int j = 0; j < h; j++)
+        fill16(sp_fb + (y + j) * SP_W + x, w, c);
 }
 
 void sp_fill_add(int x, int y, int w, int h, px_t c)
 {
     if (!clip_rect(&x, &y, &w, &h))
         return;
+    const uint32_t sc = spread(c);
     for (int j = 0; j < h; j++) {
         px_t *p = sp_fb + (y + j) * SP_W + x;
         for (int i = 0; i < w; i++)
-            p[i] = sp_add(p[i], c);
+            p[i] = lit(spread(p[i]) + sc);
     }
 }
 
@@ -92,7 +118,7 @@ void sp_px_add(int x, int y, px_t c)
 {
     if ((unsigned)x < SP_W && (unsigned)y < SP_H) {
         px_t *p = sp_fb + y * SP_W + x;
-        *p = sp_add(*p, c);
+        *p = lit(spread(*p) + spread(c));
     }
 }
 
@@ -121,41 +147,223 @@ static bool clip_line(int *x0, int *y0, int *x1, int *y1)
     return true;
 }
 
-static void line_raw(int x0, int y0, int x1, int y1, px_t c, bool add)
+/* ---- soft edges ------------------------------------------------------------ */
+/* Lines, circles and discs are drawn with soft edges: a pixel that is only
+ * partly covered gets part of the colour. A line is walked once along its
+ * longer axis; in every column its exact height decides how the colour is
+ * shared between the pixel it passes through and the next, in sixteenths
+ * of a pixel. A glowing line is the same walk with six pixels per column:
+ * the core and its halo. A line along an axis comes out as it always did. */
+#define ALWAYS static inline __attribute__((always_inline))
+enum { M_PLAIN, M_ADD, M_GLOW };
+#define SPM 0x07E0F81Fu
+
+/* a colour at 0 .. 32 thirty-seconds, spread, kept for the colours last used */
+static struct { px_t c; bool used; uint32_t t[33]; } ramps[8];
+static unsigned ramp_last, ramp_next;
+
+static const uint32_t *ramp(px_t c)
 {
-    if (!clip_line(&x0, &y0, &x1, &y1))
-        return;
-    int dx = x1 > x0 ? x1 - x0 : x0 - x1, sx = x0 < x1 ? 1 : -1;
-    int dy = y1 > y0 ? y0 - y1 : y1 - y0, sy = y0 < y1 ? 1 : -1;
-    int err = dx + dy;
-    for (;;) {
-        if ((unsigned)x0 < SP_W && (unsigned)y0 < SP_H) {
-            px_t *p = sp_fb + y0 * SP_W + x0;
-            *p = add ? sp_add(*p, c) : c;
+    if (ramps[ramp_last].used && ramps[ramp_last].c == c)
+        return ramps[ramp_last].t;
+    for (unsigned i = 0; i < 8; i++)
+        if (ramps[i].used && ramps[i].c == c) {
+            ramp_last = i;
+            return ramps[i].t;
         }
-        if (x0 == x1 && y0 == y1)
-            break;
-        int e2 = 2 * err;
-        if (e2 >= dy) { err += dy; x0 += sx; }
-        if (e2 <= dx) { err += dx; y0 += sy; }
+    unsigned n = ramp_next++ & 7;
+    ramps[n].c = c;
+    ramps[n].used = true;
+    uint32_t v = spread(c);
+    for (uint32_t i = 0; i <= 32; i++)
+        ramps[n].t[i] = (v * i >> 5) & SPM;
+    ramp_last = n;
+    return ramps[n].t;
+}
+
+/* By the line's height within its pixel (sixteenths): how much colour the
+ * pixels at -2 .. +3 get (thirty-seconds), and how much of what was there
+ * stays under the two that share the core. The halo is 11/32 one pixel
+ * away and 4/32 two away, as sp_scale(c, 92) and sp_scale(c, 34). Coverage
+ * is lifted a little (to the power 0.8), or a slanted line looks thinner
+ * than a straight one. Not const: in RAM, they are read all the time. */
+static uint8_t glow_a[16][8] = {
+    {  4, 11, 32, 11,  4,  0,  0, 32 },
+    {  4, 11, 31, 13,  4,  0,  2, 29 },
+    {  4, 10, 30, 15,  5,  0,  3, 26 },
+    {  3, 10, 29, 17,  5,  1,  5, 24 },
+    {  3,  9, 28, 18,  6,  1,  7, 21 },
+    {  3,  9, 27, 19,  6,  1,  8, 19 },
+    {  2,  8, 25, 21,  7,  2, 10, 17 },
+    {  2,  8, 24, 22,  7,  2, 12, 15 },
+    {  2,  8, 23, 23,  8,  2, 14, 14 },
+    {  2,  7, 22, 24,  8,  2, 15, 12 },
+    {  2,  7, 21, 25,  8,  2, 17, 10 },
+    {  1,  6, 19, 27,  9,  3, 19,  8 },
+    {  1,  6, 18, 28,  9,  3, 21,  7 },
+    {  1,  5, 17, 29, 10,  3, 24,  5 },
+    {  0,  5, 15, 30, 10,  4, 26,  3 },
+    {  0,  4, 13, 31, 11,  4, 29,  2 }
+};
+static uint8_t line_a[16][2] = {
+    { 32,  0 },
+    { 30,  3 },
+    { 29,  6 },
+    { 27,  8 },
+    { 25, 11 },
+    { 24, 13 },
+    { 22, 15 },
+    { 20, 17 },
+    { 18, 18 },
+    { 17, 20 },
+    { 15, 22 },
+    { 13, 24 },
+    { 11, 25 },
+    {  8, 27 },
+    {  6, 29 },
+    {  3, 30 }
+};
+static uint8_t cov_a[33] = { 0, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 17, 18, 19, 20, 21, 22, 23, 24, 25, 25, 26, 27, 28, 29, 30, 30, 31, 32 };
+
+/* light of the ramp on a pixel; with `keep` < 32 the pixel is dimmed first */
+ALWAYS px_t blend(px_t p, uint32_t add, uint32_t keep)
+{
+    return lit(((spread(p) * keep >> 5) & SPM) + add);
+}
+
+/* one column of a line: p is the pixel the line passes through, m the step
+ * to the next pixel across the line */
+ALWAYS void column(px_t *p, int m, int f, px_t c, const uint32_t *rs, int mode)
+{
+    if (mode == M_GLOW) {
+        if (!f) {
+            p[-2 * m] = lit(spread(p[-2 * m]) + rs[4]);
+            p[-m] = lit(spread(p[-m]) + rs[11]);
+            p[0] = c;
+            p[m] = lit(spread(p[m]) + rs[11]);
+            p[2 * m] = lit(spread(p[2 * m]) + rs[4]);
+            return;
+        }
+        const uint8_t *a = glow_a[f];
+        p[-2 * m] = lit(spread(p[-2 * m]) + rs[a[0]]);
+        p[-m] = lit(spread(p[-m]) + rs[a[1]]);
+        p[0] = blend(p[0], rs[a[2]], a[6]);
+        p[m] = blend(p[m], rs[a[3]], a[7]);
+        p[2 * m] = lit(spread(p[2 * m]) + rs[a[4]]);
+        p[3 * m] = lit(spread(p[3 * m]) + rs[a[5]]);
+    } else if (mode == M_ADD) {
+        if (!f) { p[0] = lit(spread(p[0]) + rs[32]); return; }
+        p[0] = lit(spread(p[0]) + rs[line_a[f][0]]);
+        p[m] = lit(spread(p[m]) + rs[line_a[f][1]]);
+    } else {
+        if (!f) { p[0] = c; return; }
+        uint32_t a0 = line_a[f][0], a1 = line_a[f][1];
+        p[0] = blend(p[0], rs[a0], 32 - a0);
+        p[m] = blend(p[m], rs[a1], 32 - a1);
     }
 }
 
-void sp_line(int x0, int y0, int x1, int y1, px_t c)     { line_raw(x0, y0, x1, y1, c, false); }
-void sp_line_add(int x0, int y0, int x1, int y1, px_t c) { line_raw(x0, y0, x1, y1, c, true); }
-
-static void circle_raw(int cx, int cy, int r, px_t c, bool add)
+/* how much colour and how much of the old pixel, for pixel k = -2 .. 3 */
+ALWAYS void share(int mode, int f, int k, int *a, int *keep)
 {
-    if (r < 0 || cx + r < 0 || cx - r >= SP_W || cy + r < 0 || cy - r >= SP_H)
+    if (mode == M_GLOW) {
+        *a = glow_a[f][k + 2];
+        *keep = k == 0 ? glow_a[f][6] : k == 1 ? glow_a[f][7] : 32;
+    } else {
+        *a = k == 0 ? line_a[f][0] : k == 1 ? line_a[f][1] : 0;
+        *keep = mode == M_ADD ? 32 : 32 - *a;
+    }
+}
+
+ALWAYS void put(int x, int y, int a, int keep, const uint32_t *rs, bool check)
+{
+    if (check && ((unsigned)x >= SP_W || (unsigned)y >= SP_H))
         return;
+    px_t *p = sp_fb + y * SP_W + x;
+    *p = keep == 32 ? lit(spread(*p) + rs[a]) : blend(*p, rs[a], (uint32_t)keep);
+}
+
+/* the same column at the edge of the screen: every pixel is asked */
+static void column_edge(int u, int v, bool wide, int f, const uint32_t *rs, int mode)
+{
+    for (int k = mode == M_GLOW ? -2 : 0; k <= (mode == M_GLOW ? 3 : 1); k++) {
+        int a, keep;
+        share(mode, f, k, &a, &keep);
+        if (a)
+            put(wide ? u : v + k, wide ? v + k : u, a, keep, rs, true);
+    }
+}
+
+/* along an axis: runs of pixels, nothing to share */
+static void straight(int u0, int u1, int v, bool wide, px_t c, int mode)
+{
+    int n = u1 - u0 + 1;
+#define RUN(dv, col, add) do { \
+        if (wide) { if (add) sp_fill_add(u0, v + (dv), n, 1, col); else sp_fill(u0, v + (dv), n, 1, col); } \
+        else      { if (add) sp_fill_add(v + (dv), u0, 1, n, col); else sp_fill(v + (dv), u0, 1, n, col); } \
+    } while (0)
+    if (mode == M_GLOW) {
+        px_t h1 = sp_scale(c, 92), h2 = sp_scale(c, 34);
+        RUN(-2, h2, true); RUN(2, h2, true); RUN(-1, h1, true); RUN(1, h1, true);
+    }
+    RUN(0, c, mode == M_ADD);
+#undef RUN
+}
+
+ALWAYS void soft_line(int x0, int y0, int x1, int y1, px_t c, int mode)
+{
+    int cx0 = x0, cy0 = y0, cx1 = x1, cy1 = y1;
+    if (!clip_line(&cx0, &cy0, &cx1, &cy1))
+        return;
+    int adx = x1 > x0 ? x1 - x0 : x0 - x1, ady = y1 > y0 ? y1 - y0 : y0 - y1;
+    bool wide = adx >= ady;
+    /* u runs along the line, v across */
+    int u0 = wide ? x0 : y0, v0 = wide ? y0 : x0, u1 = wide ? x1 : y1, v1 = wide ? y1 : x1;
+    int ca = wide ? cx0 : cy0, cb = wide ? cx1 : cy1;
+    if (u0 > u1) { int t = u0; u0 = u1; u1 = t; t = v0; v0 = v1; v1 = t; }
+    if (ca > cb) { int t = ca; ca = cb; cb = t; }
+    const int ulim = wide ? SP_W : SP_H, vlim = wide ? SP_H : SP_W;
+    int a = u0, b = u1;
+    if (a < ca - 1) a = ca - 1;
+    if (a < 0) a = 0;
+    if (b > cb + 1) b = cb + 1;
+    if (b > ulim - 1) b = ulim - 1;
+    if (a > b)
+        return;
+    if (v0 == v1) {
+        straight(a, b, v0, wide, c, mode);
+        return;
+    }
+    int32_t slope = (int32_t)((float)(v1 - v0) * 65536.0f / (float)(u1 - u0));
+    int32_t v = (int32_t)((int64_t)v0 * 65536 + (int64_t)slope * (a - u0)) + 0x800;
+    const int ustep = wide ? 1 : SP_W, vstep = wide ? SP_W : 1;
+    const uint32_t *rs = ramp(c);
+    const int lo = mode == M_GLOW ? 2 : 0, hi = mode == M_GLOW ? vlim - 4 : vlim - 2;
+    px_t *row = sp_fb + a * ustep;
+    for (int u = a; u <= b; u++, v += slope, row += ustep) {
+        int vi = v >> 16, f = (v >> 12) & 15;
+        if (vi >= lo && vi <= hi)
+            column(row + vi * vstep, vstep, f, c, rs, mode);
+        else if (vi >= -4 && vi <= vlim + 2)
+            column_edge(u, vi, wide, f, rs, mode);
+    }
+}
+
+void sp_line(int x0, int y0, int x1, int y1, px_t c)      { soft_line(x0, y0, x1, y1, c, M_PLAIN); }
+void sp_line_add(int x0, int y0, int x1, int y1, px_t c)  { soft_line(x0, y0, x1, y1, c, M_ADD); }
+void sp_glow_line(int x0, int y0, int x1, int y1, px_t c) { soft_line(x0, y0, x1, y1, c, M_GLOW); }
+
+/* the smallest circles: by whole pixels */
+static void circle_tiny(int cx, int cy, int r, px_t c, bool add)
+{
     int x = r, y = 0, e = 1 - r;
-    void (*put)(int, int, px_t) = add ? sp_px_add : sp_px;
+    void (*dot)(int, int, px_t) = add ? sp_px_add : sp_px;
     while (x >= y) {
-        put(cx + x, cy + y, c); put(cx - x, cy + y, c);
-        if (y) { put(cx + x, cy - y, c); put(cx - x, cy - y, c); }
+        dot(cx + x, cy + y, c); dot(cx - x, cy + y, c);
+        if (y) { dot(cx + x, cy - y, c); dot(cx - x, cy - y, c); }
         if (x != y) {
-            put(cx + y, cy + x, c); put(cx + y, cy - x, c);
-            if (y) { put(cx - y, cy + x, c); put(cx - y, cy - x, c); }
+            dot(cx + y, cy + x, c); dot(cx + y, cy - x, c);
+            if (y) { dot(cx - y, cy + x, c); dot(cx - y, cy - x, c); }
         }
         y++;
         if (e < 0) e += 2 * y + 1;
@@ -163,17 +371,102 @@ static void circle_raw(int cx, int cy, int r, px_t c, bool add)
     }
 }
 
-void sp_circle(int cx, int cy, int r, px_t c)     { circle_raw(cx, cy, r, c, false); }
-void sp_circle_add(int cx, int cy, int r, px_t c) { circle_raw(cx, cy, r, c, true); }
+/* A ring: in every row its exact width from the middle, shared between the
+ * pixels as for a line. One eighth is walked and mirrored; each pixel
+ * belongs to the eighth it lies in, so none is drawn twice. */
+ALWAYS void soft_circle(int cx, int cy, int r, px_t c, int mode)
+{
+    if (r < 0 || cx + r + 3 < 0 || cx - r - 3 >= SP_W || cy + r + 3 < 0 || cy - r - 3 >= SP_H)
+        return;
+    if (r < 3) {
+        if (mode == M_GLOW) {
+            circle_tiny(cx, cy, r + 2, sp_scale(c, 34), true);
+            circle_tiny(cx, cy, r + 1, sp_scale(c, 92), true);
+        }
+        circle_tiny(cx, cy, r, c, mode == M_ADD);
+        return;
+    }
+    const uint32_t *rs = ramp(c);
+    const bool check = cx - r - 3 < 0 || cx + r + 3 >= SP_W || cy - r - 3 < 0 || cy + r + 3 >= SP_H;
+    const int kmin = mode == M_GLOW ? -2 : 0, kmax = mode == M_GLOW ? 3 : 1;
+    const float r2 = (float)r * (float)r;
+    for (int i = 0; i <= r; i++) {
+        int rho = (int)(sqrtf(r2 - (float)i * (float)i) * 16.0f + 0.5f);
+        int ri = rho >> 4, f = rho & 15;
+        if (ri + kmax < i)
+            break;
+        for (int k = kmin; k <= kmax; k++) {
+            int dx = ri + k, a, keep;
+            if (dx < i)
+                continue;
+            share(mode, f, k, &a, &keep);
+            if (!a)
+                continue;
+            put(cx + dx, cy + i, a, keep, rs, check);
+            put(cx - dx, cy + i, a, keep, rs, check);
+            if (i) {
+                put(cx + dx, cy - i, a, keep, rs, check);
+                put(cx - dx, cy - i, a, keep, rs, check);
+            }
+            if (dx > i) {
+                put(cx + i, cy + dx, a, keep, rs, check);
+                put(cx + i, cy - dx, a, keep, rs, check);
+                if (i) {
+                    put(cx - i, cy + dx, a, keep, rs, check);
+                    put(cx - i, cy - dx, a, keep, rs, check);
+                }
+            }
+        }
+    }
+}
 
+void sp_circle(int cx, int cy, int r, px_t c)      { soft_circle(cx, cy, r, c, M_PLAIN); }
+void sp_circle_add(int cx, int cy, int r, px_t c)  { soft_circle(cx, cy, r, c, M_ADD); }
+void sp_glow_circle(int cx, int cy, int r, px_t c) { soft_circle(cx, cy, r, c, M_GLOW); }
+
+/* A disc: every row is full up to where the rim crosses it and fades out
+ * over the pixels the rim passes through (one where it is steep, several
+ * at the flat top and bottom). */
 static void disc_raw(int cx, int cy, int r, px_t c, bool add)
 {
-    if (r < 0)
+    if (r < 0 || cx + r + 1 < 0 || cx - r - 1 >= SP_W || cy + r < 0 || cy - r >= SP_H)
         return;
-    for (int dy = -r; dy <= r; dy++) {
-        int w = (int)sqrtf((float)(r * r - dy * dy) + 0.5f);
-        if (add) sp_fill_add(cx - w, cy + dy, 2 * w + 1, 1, c);
-        else     sp_fill(cx - w, cy + dy, 2 * w + 1, 1, c);
+    if (r == 0) {
+        if (add) sp_px_add(cx, cy, c); else sp_px(cx, cy, c);
+        return;
+    }
+    const uint32_t *rs = ramp(c);
+    const float rr = (float)r + 0.5f, rr2 = rr * rr;
+    float xo = rr;                              /* the rim at the row's edge nearer the middle */
+    for (int dy = 0; dy <= r; dy++) {
+        float e = (float)dy + 0.5f, q = rr2 - e * e;
+        float xi = q > 0 ? sqrtf(q) : 0;        /* and at its far edge */
+        float xm = (xo + xi) * 0.5f, wd = xo - xi;
+        if (wd < 1) wd = 1;
+        float full = xm - wd * 0.5f;
+        int nf = full >= 0 ? (int)full : -1;
+        for (int side = 0; side < (dy ? 2 : 1); side++) {
+            int y = side ? cy - dy : cy + dy;
+            if ((unsigned)y >= SP_H)
+                continue;
+            if (nf >= 0) {
+                if (add) sp_fill_add(cx - nf, y, 2 * nf + 1, 1, c);
+                else     sp_fill(cx - nf, y, 2 * nf + 1, 1, c);
+            }
+            for (int dx = nf + 1; ; dx++) {
+                float cov = (xm - (float)dx) / wd + 0.5f;
+                if (cov <= 0)
+                    break;
+                int a = cov_a[cov >= 1 ? 32 : (int)(cov * 32.0f + 0.5f)];
+                if (!a)
+                    continue;
+                int keep = add ? 32 : 32 - a;
+                put(cx + dx, y, a, keep, rs, true);
+                if (dx)
+                    put(cx - dx, y, a, keep, rs, true);
+            }
+        }
+        xo = xi;
     }
 }
 
@@ -245,34 +538,7 @@ void sp_tri(int x0, int y0, int x1, int y1, int x2, int y2, px_t c)
 }
 
 /* ---- glow ------------------------------------------------------------------- */
-void sp_glow_line(int x0, int y0, int x1, int y1, px_t c)
-{
-    int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y1 - y0 : y0 - y1;
-    px_t h1 = sp_scale(c, 92), h2 = sp_scale(c, 34);
-    if (dx >= dy) {
-        sp_line_add(x0, y0 - 2, x1, y1 - 2, h2);
-        sp_line_add(x0, y0 + 2, x1, y1 + 2, h2);
-        sp_line_add(x0, y0 - 1, x1, y1 - 1, h1);
-        sp_line_add(x0, y0 + 1, x1, y1 + 1, h1);
-    } else {
-        sp_line_add(x0 - 2, y0, x1 - 2, y1, h2);
-        sp_line_add(x0 + 2, y0, x1 + 2, y1, h2);
-        sp_line_add(x0 - 1, y0, x1 - 1, y1, h1);
-        sp_line_add(x0 + 1, y0, x1 + 1, y1, h1);
-    }
-    sp_line(x0, y0, x1, y1, c);
-}
-
-void sp_glow_circle(int cx, int cy, int r, px_t c)
-{
-    px_t h1 = sp_scale(c, 92), h2 = sp_scale(c, 34);
-    sp_circle_add(cx, cy, r + 2, h2);
-    if (r > 2) sp_circle_add(cx, cy, r - 2, h2);
-    sp_circle_add(cx, cy, r + 1, h1);
-    if (r > 1) sp_circle_add(cx, cy, r - 1, h1);
-    sp_circle(cx, cy, r, c);
-}
-
+/* sp_glow_line and sp_glow_circle: see "soft edges" above */
 void sp_glow_poly(const int16_t *xy, int n, px_t c)
 {
     for (int i = 0; i < n; i++) {
@@ -341,9 +607,7 @@ void sp_backdrop(int scroll)
         if (d < 0) d = -d;
         int t = 256 - d * 256 / (SP_H / 2);
         px_t c = sp_mix(sp_th.bg, sp_th.bg2, t * t >> 8);
-        px_t *p = sp_fb + y * SP_W;
-        for (int x = 0; x < SP_W; x++)
-            p[x] = c;
+        fill16(sp_fb + y * SP_W, SP_W, c);
     }
     int s = ((scroll % 24) + 24) % 24;
     for (int x = 12; x < SP_W; x += 24)

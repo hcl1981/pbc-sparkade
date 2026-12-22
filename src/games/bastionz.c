@@ -17,7 +17,7 @@
 #define CORE_R   19.0f
 #define SPAWN_R  196.0f         /* hypot(w, h) * 0.54 + 28, scaled: off screen everywhere */
 #define CHAIN_D  93.0f          /* 155 */
-#define CONE     0.21f          /* half angle of the lock-on cone (12 deg) */
+#define CONE     0.436f         /* half angle of the lock-on cone (25 deg, as on the page) */
 #define AIM_W    4.6f           /* rad/s the beam turns */
 
 enum { K_SHARD, K_SPIRAL, K_SPLIT, K_ARMOR, K_MINI };

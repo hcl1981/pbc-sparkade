@@ -1,0 +1,3081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>APEXWIRE — 3D Neon Wireframe AG Racer</title>
+<style>
+  :root {
+    --bg: #03060e;
+    --accent: #22b8ff;
+    --accent-bright: #a6ecff;
+    --accent-glow: rgba(34, 184, 255, 0.48);
+    --panel: rgba(7, 13, 26, 0.86);
+    --text: #eaf6ff;
+    --muted: #7c97b8;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    touch-action: none;
+  }
+  canvas#game {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* Skewed Futuristic SPARKADE HUD */
+  #hud {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .hud-box {
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 14px var(--accent-glow), inset 0 0 10px rgba(255,255,255,0.04);
+    padding: 5px 12px;
+    transform: skewX(-12deg);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .hud-box > div { transform: skewX(12deg); }
+  .hud-label {
+    font-size: 9px;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .hud-val {
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    color: var(--text);
+    text-shadow: 0 0 10px var(--accent-glow);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .hud-center {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 11;
+  }
+  .timer-box {
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 18px var(--accent-glow), inset 0 0 12px rgba(255,255,255,0.05);
+    padding: 5px 20px;
+    transform: skewX(-12deg);
+    text-align: center;
+  }
+  .timer-box > div { transform: skewX(12deg); }
+  #hud-time {
+    font-size: 24px;
+    font-weight: 950;
+    letter-spacing: 1.5px;
+    color: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-shadow: 0 0 12px var(--accent);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+  }
+  #split-banner {
+    background: rgba(6, 12, 26, 0.9);
+    border: 1.5px solid var(--accent);
+    padding: 4px 14px;
+    transform: skewX(-12deg);
+    font-size: 13px;
+    font-weight: 950;
+    letter-spacing: 1.6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    opacity: 0;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    white-space: nowrap;
+  }
+  #split-banner span { display: inline-block; transform: skewX(12deg); }
+  #split-banner.show { opacity: 1; }
+  #split-banner.ahead { border-color: #3dff9a; color: #5effad; box-shadow: 0 0 18px rgba(61, 255, 154, 0.5); }
+  #split-banner.behind { border-color: #ff3a5c; color: #ff6e87; box-shadow: 0 0 18px rgba(255, 58, 92, 0.5); }
+  #split-banner.neutral { border-color: var(--accent); color: var(--accent-bright); box-shadow: 0 0 14px var(--accent-glow); }
+
+  .hud-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    color: var(--text);
+    padding: 7px 11px;
+    transform: skewX(-12deg);
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    box-shadow: 0 0 12px var(--accent-glow);
+    transition: transform 0.12s, background 0.15s;
+  }
+  .hud-btn span { display: inline-block; transform: skewX(12deg); }
+  .hud-btn:active {
+    transform: skewX(-12deg) scale(0.94);
+    background: var(--accent);
+    color: #030710;
+  }
+
+  /* Speedometer + Boost gauge bottom-left */
+  #speed-panel {
+    position: fixed;
+    left: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    pointer-events: none;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .speed-card {
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 16px var(--accent-glow);
+    padding: 7px 14px 8px;
+    transform: skewX(-12deg);
+    min-width: 132px;
+  }
+  .speed-card > div { transform: skewX(12deg); }
+  .speed-row {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  #hud-speed {
+    font-size: 28px;
+    font-weight: 950;
+    font-style: italic;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #fff;
+    text-shadow: 0 0 12px var(--accent);
+    line-height: 1;
+  }
+  .speed-unit {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+    color: var(--accent-bright);
+  }
+  .speed-bar-bg {
+    margin-top: 5px;
+    height: 5px;
+    background: rgba(255,255,255,0.1);
+    overflow: hidden;
+  }
+  #speed-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    transition: background 0.1s;
+  }
+  #status-pill {
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 1.8px;
+    color: var(--accent-bright);
+    margin-top: 4px;
+    min-height: 12px;
+    text-transform: uppercase;
+  }
+
+  /* 2D Wireframe Minimap bottom-right */
+  #minimap-wrap {
+    position: fixed;
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    background: rgba(4, 9, 20, 0.78);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 14px var(--accent-glow);
+    padding: 4px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  canvas#minimap {
+    display: block;
+    width: 126px;
+    height: 126px;
+  }
+
+  /* Countdown Lights Center */
+  #countdown {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 15;
+  }
+  #countdown-text {
+    font-size: clamp(64px, 16vw, 128px);
+    font-weight: 950;
+    font-style: italic;
+    letter-spacing: 6px;
+    color: #fff;
+    text-shadow: 0 0 24px var(--accent), 0 0 56px var(--accent);
+    opacity: 0;
+    transform: scale(1.25);
+    transition: opacity 0.14s ease, transform 0.18s ease;
+  }
+  #countdown-text.show {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* Mobile Touch Controls (auto-shown on coarse pointer / narrow screens) */
+  #touch-controls {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: none;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 14;
+  }
+  .touch-cluster {
+    display: flex;
+    gap: 10px;
+    pointer-events: auto;
+  }
+  .t-btn {
+    width: 64px;
+    height: 60px;
+    background: rgba(7, 14, 28, 0.72);
+    border: 1.5px solid var(--accent);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 950;
+    letter-spacing: 1px;
+    transform: skewX(-10deg);
+    box-shadow: 0 0 12px var(--accent-glow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+  .t-btn span { transform: skewX(10deg); pointer-events: none; }
+  .t-btn.pressed {
+    background: var(--accent);
+    color: #030712;
+  }
+  .t-btn.small-lbl { font-size: 11px; letter-spacing: 1.4px; }
+
+  @media (pointer: coarse), (max-width: 720px) {
+    #touch-controls.active { display: flex; }
+    #speed-panel { bottom: max(88px, calc(env(safe-area-inset-bottom) + 84px)); left: 10px; }
+    #minimap-wrap { bottom: max(88px, calc(env(safe-area-inset-bottom) + 84px)); right: 10px; }
+    canvas#minimap { width: 92px; height: 92px; }
+  }
+  @media (max-width: 640px) {
+    #hud { left: 8px; right: 8px; gap: 4px; }
+    .hud-group { gap: 4px; }
+    .hud-box { padding: 4px 8px; }
+    .hud-label { font-size: 7.5px; letter-spacing: 1.1px; }
+    .hud-val { font-size: 14px; }
+    .hud-btn { padding: 5px 7px; font-size: 10px; letter-spacing: 0.7px; }
+    .timer-box { padding: 4px 12px; }
+    #hud-time { font-size: 18px; }
+    .hud-center { top: max(48px, calc(env(safe-area-inset-top) + 46px)); }
+    .speed-card { min-width: 106px; padding: 5px 10px; }
+    #hud-speed { font-size: 22px; }
+  }
+
+  /* Overlays (matching SPARKADE cards) */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, rgba(6, 12, 26, 0.7) 0%, rgba(2, 4, 10, 0.92) 100%);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 25;
+    padding: 16px;
+    overflow-y: auto;
+    transition: opacity 0.22s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .card {
+    width: min(490px, 100%);
+    background: rgba(7, 12, 24, 0.93);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 38px var(--accent-glow), inset 0 0 24px rgba(255,255,255,0.03);
+    padding: 24px 20px 20px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, transparent 45%);
+    pointer-events: none;
+  }
+  .title {
+    font-size: clamp(32px, 8vw, 48px);
+    font-weight: 950;
+    letter-spacing: 5px;
+    font-style: italic;
+    color: #fff;
+    text-shadow: 0 0 14px var(--accent), 0 0 34px var(--accent);
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+    margin-bottom: 18px;
+    font-weight: 700;
+  }
+
+  /* Standard SPARKADE Difficulty Row (NORMAL / FAST / EXTREME) */
+  .diff-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .diff-btn {
+    cursor: pointer;
+    background: rgba(12, 20, 38, 0.86);
+    border: 1.5px solid rgba(255,255,255,0.16);
+    color: #9cb4d0;
+    padding: 9px 6px;
+    transform: skewX(-10deg);
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    transition: all 0.16s ease;
+  }
+  .diff-btn span { display: block; transform: skewX(10deg); }
+  .diff-btn small {
+    display: block;
+    font-size: 8.5px;
+    font-weight: 700;
+    opacity: 0.78;
+    margin-top: 2px;
+    letter-spacing: 0.8px;
+  }
+  .diff-btn[data-diff="normal"].active {
+    border-color: #22b8ff;
+    color: #fff;
+    background: rgba(34, 184, 255, 0.24);
+    box-shadow: 0 0 18px rgba(34, 184, 255, 0.48);
+  }
+  .diff-btn[data-diff="fast"].active {
+    border-color: #ff2a46;
+    color: #fff;
+    background: rgba(255, 42, 70, 0.24);
+    box-shadow: 0 0 18px rgba(255, 42, 70, 0.50);
+  }
+  .diff-btn[data-diff="extreme"].active {
+    border-color: #b63dff;
+    color: #fff;
+    background: rgba(182, 61, 255, 0.24);
+    box-shadow: 0 0 18px rgba(182, 61, 255, 0.54);
+  }
+
+  .section-lbl {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .track-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .track-btn {
+    cursor: pointer;
+    background: rgba(10, 18, 34, 0.88);
+    border: 1.5px solid rgba(255,255,255,0.14);
+    color: #9cb4d0;
+    padding: 8px 5px 7px;
+    transform: skewX(-8deg);
+    text-align: center;
+    transition: all 0.16s ease;
+  }
+  .track-btn > div { transform: skewX(8deg); }
+  .track-btn .t-num {
+    font-size: 8.5px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    opacity: 0.72;
+  }
+  .track-btn .t-name {
+    font-size: 11px;
+    font-weight: 950;
+    letter-spacing: 0.8px;
+    margin: 2px 0 3px;
+    color: #fff;
+  }
+  .track-btn .t-best {
+    font-size: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 800;
+    opacity: 0.85;
+  }
+  .track-btn .t-medal {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 1.1px;
+    padding: 1px 5px;
+    background: rgba(255,255,255,0.06);
+  }
+  .track-btn.active {
+    border-color: var(--accent);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 16px var(--accent-glow), inset 0 0 10px var(--accent-glow);
+    color: var(--accent-bright);
+  }
+
+  .medal-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 16px;
+    padding: 8px 8px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.09);
+  }
+  .medal-item {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+  .medal-item strong {
+    display: block;
+    font-size: 12px;
+    margin-top: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #fff;
+  }
+  .m-bronze { color: #e29b5b !important; }
+  .m-silver { color: #d8e6f8 !important; }
+  .m-gold   { color: #ffe14d !important; text-shadow: 0 0 8px rgba(255,225,77,0.5); }
+  .m-arc    { color: #4fffe2 !important; text-shadow: 0 0 10px rgba(79,255,226,0.65); }
+
+  .primary-btn {
+    cursor: pointer;
+    background: var(--accent);
+    color: #030712;
+    border: none;
+    padding: 13px 32px;
+    font-size: 14px;
+    font-weight: 950;
+    letter-spacing: 2.6px;
+    text-transform: uppercase;
+    transform: skewX(-12deg);
+    box-shadow: 0 0 24px var(--accent-glow);
+    transition: transform 0.12s, filter 0.14s;
+  }
+  .primary-btn span { display: inline-block; transform: skewX(12deg); }
+  .primary-btn:hover { filter: brightness(1.12); transform: skewX(-12deg) scale(1.03); }
+  .primary-btn:active { transform: skewX(-12deg) scale(0.96); }
+
+  .secondary-btn {
+    cursor: pointer;
+    background: rgba(10, 18, 34, 0.85);
+    color: var(--text);
+    border: 1.5px solid var(--accent);
+    padding: 11px 20px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transform: skewX(-12deg);
+    transition: transform 0.12s, background 0.14s;
+  }
+  .secondary-btn span { display: inline-block; transform: skewX(12deg); }
+  .secondary-btn:hover { background: rgba(255,255,255,0.08); }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  .controls-hint {
+    margin-top: 15px;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.75;
+    letter-spacing: 0.5px;
+  }
+  .kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 800;
+  }
+
+  .finish-time {
+    font-size: clamp(34px, 9vw, 52px);
+    font-weight: 950;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #fff;
+    text-shadow: 0 0 18px var(--accent);
+    margin: 6px 0 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .finish-medal {
+    font-size: 14px;
+    font-weight: 950;
+    letter-spacing: 2.6px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+  .finish-meta {
+    font-size: 12px;
+    color: var(--accent-bright);
+    letter-spacing: 1.2px;
+    margin-bottom: 14px;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- Top HUD -->
+<div id="hud">
+  <div class="hud-group">
+    <div class="hud-box">
+      <div><div class="hud-label">TRACK</div><div class="hud-val" id="hud-track">01 ARC</div></div>
+    </div>
+    <div class="hud-box">
+      <div><div class="hud-label">CHECKPOINT</div><div class="hud-val" id="hud-cp">0 / 4</div></div>
+    </div>
+  </div>
+  <div class="hud-group">
+    <div class="hud-box">
+      <div><div class="hud-label">BEST</div><div class="hud-val" id="hud-best">—</div></div>
+    </div>
+    <button type="button" class="hud-btn" id="btn-cp" title="Respawn at Checkpoint (C / Backspace)"><span>↺ CP</span></button>
+    <button type="button" class="hud-btn" id="btn-restart" title="Restart Track (R)" style="background: rgba(255,255,255,0.12); border-color: var(--accent-bright);"><span>↺ RESTART</span></button>
+    <button type="button" class="hud-btn" id="btn-mute"><span>SFX ON</span></button>
+  </div>
+</div>
+
+<!-- Center Stopwatch + Split Delta -->
+<div class="hud-center">
+  <div class="timer-box">
+    <div>
+      <div class="hud-label">TIME</div>
+      <div id="hud-time">00.000</div>
+    </div>
+  </div>
+  <div id="split-banner"><span id="split-text">CP 1</span></div>
+</div>
+
+<!-- Bottom-Left Speedometer -->
+<div id="speed-panel">
+  <div class="speed-card">
+    <div>
+      <div class="speed-row">
+        <span id="hud-speed">0</span>
+        <span class="speed-unit">KM/H</span>
+      </div>
+      <div class="speed-bar-bg"><div id="speed-bar-fill"></div></div>
+      <div id="status-pill">READY</div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom-Right Wireframe Minimap -->
+<div id="minimap-wrap">
+  <canvas id="minimap" width="160" height="160"></canvas>
+</div>
+
+<!-- Countdown Lights -->
+<div id="countdown"><div id="countdown-text">3</div></div>
+
+<!-- Mobile Touch Controls -->
+<div id="touch-controls">
+  <div class="touch-cluster">
+    <button type="button" class="t-btn" id="t-left"><span>◀</span></button>
+    <button type="button" class="t-btn" id="t-right"><span>▶</span></button>
+  </div>
+  <div class="touch-cluster">
+    <button type="button" class="t-btn small-lbl" id="t-brake"><span>DRIFT</span></button>
+    <button type="button" class="t-btn small-lbl" id="t-gas"><span>GAS</span></button>
+  </div>
+</div>
+
+<!-- Start / Difficulty & Track Select Overlay -->
+<div id="menu-overlay" class="overlay">
+  <div class="card">
+    <div class="title">APEXWIRE</div>
+    <div class="subtitle">3D NEON WIREFRAME AG RACER</div>
+
+    <div class="diff-row" id="diff-row">
+      <button type="button" class="diff-btn active" data-diff="normal">
+        <span>NORMAL<small id="db-normal">0 / 3 MEDALS</small></span>
+      </button>
+      <button type="button" class="diff-btn" data-diff="fast">
+        <span>FAST<small id="db-fast">0 / 3 MEDALS</small></span>
+      </button>
+      <button type="button" class="diff-btn" data-diff="extreme">
+        <span>EXTREME<small id="db-extreme">0 / 3 MEDALS</small></span>
+      </button>
+    </div>
+
+    <div class="section-lbl" id="track-section-lbl">NORMAL TRACKS</div>
+    <div class="track-row" id="track-row">
+      <button type="button" class="track-btn active" data-track="0">
+        <div>
+          <div class="t-num">TRACK 01</div>
+          <div class="t-name" id="tn-0">ARC CIRCUIT</div>
+          <div class="t-best" id="tb-0">—</div>
+          <div class="t-medal" id="tm-0">UNPLAYED</div>
+        </div>
+      </button>
+      <button type="button" class="track-btn" data-track="1">
+        <div>
+          <div class="t-num">TRACK 02</div>
+          <div class="t-name" id="tn-1">SOLAR LOOP</div>
+          <div class="t-best" id="tb-1">—</div>
+          <div class="t-medal" id="tm-1">UNPLAYED</div>
+        </div>
+      </button>
+      <button type="button" class="track-btn" data-track="2">
+        <div>
+          <div class="t-num">TRACK 03</div>
+          <div class="t-name" id="tn-2">PULSE RIDGE</div>
+          <div class="t-best" id="tb-2">—</div>
+          <div class="t-medal" id="tm-2">UNPLAYED</div>
+        </div>
+      </button>
+    </div>
+
+    <div class="medal-strip" id="medal-strip">
+      <div class="medal-item">BRONZE<strong class="m-bronze" id="mt-bronze">18.50s</strong></div>
+      <div class="medal-item">SILVER<strong class="m-silver" id="mt-silver">15.80s</strong></div>
+      <div class="medal-item">GOLD<strong class="m-gold" id="mt-gold">14.40s</strong></div>
+      <div class="medal-item">ARC<strong class="m-arc" id="mt-arc">13.90s</strong></div>
+    </div>
+
+    <button type="button" class="primary-btn" id="btn-start"><span>START RACE ⚡</span></button>
+
+    <div class="controls-hint">
+      <span class="kbd">↑</span>/<span class="kbd">W</span> Gas ·
+      <span class="kbd">↓</span>/<span class="kbd">S</span> Airbrake Drift ·
+      <span class="kbd">←</span>/<span class="kbd">→</span> or <span class="kbd">A</span>/<span class="kbd">D</span> Steer<br>
+      <span class="kbd">R</span> Instant Restart ·
+      <span class="kbd">C</span>/<span class="kbd">⌫</span> Checkpoint ·
+      <span class="kbd">M</span> Mute · Beat your Ghost!
+    </div>
+  </div>
+</div>
+
+<!-- Finish Overlay -->
+<div id="gameover-overlay" class="overlay hidden">
+  <div class="card">
+    <div class="subtitle" id="go-track-label">TRACK 01 · ARC CIRCUIT</div>
+    <div class="title" style="font-size: clamp(26px, 7vw, 38px); letter-spacing: 4px;">FINISH!</div>
+    <div class="finish-time" id="go-time">21.482s</div>
+    <div class="finish-medal" id="go-medal">★ GOLD MEDAL ★</div>
+    <div class="finish-meta" id="go-meta">NEW PERSONAL BEST · GHOST SAVED</div>
+
+    <div class="btn-row">
+      <button type="button" class="primary-btn" id="btn-retry"><span>RACE AGAIN (R)</span></button>
+      <button type="button" class="secondary-btn" id="btn-next"><span>NEXT TRACK →</span></button>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="secondary-btn" id="btn-menu"><span>TRACKS (ESC)</span></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ============================================================
+  // Constants & Per-Difficulty Configuration (SPARKADE Standard)
+  // ============================================================
+  const SEG_LEN = 6.0;
+  const SPEED_TO_KMH = 3.2;
+  const BRAKE_DECEL = 82;
+  const COAST_DECEL = 16;
+  const GRAVITY = 72;
+  const CAR_HALF_W = 2.0;
+
+  const STORAGE_KEY = 'apexwire_bests_v1';
+  const CUP_STORAGE_KEY = 'apexwire_cup_v1';
+  const MUTE_KEY = 'voltarcade_muted_v1';
+
+  const DIFF_KEYS = ['normal', 'fast', 'extreme'];
+
+  const DIFFICULTIES = {
+    normal: {
+      key: 'normal',
+      label: 'NORMAL',
+      maxSpeed: 104,
+      boostMax: 146,
+      accel: 64,
+      centMult: 1.00,
+      wallScrub: 0.90,
+      theme: {
+        bgTop: '#020612',
+        bgBot: '#092045',
+        accent: '#22b8ff',
+        bright: '#a6ecff',
+        glow: 'rgba(34, 184, 255, 0.48)',
+        grid: 'rgba(34, 184, 255, 0.18)',
+        rail: '#4ce0ff',
+        boost: '#00ffd5',
+        ghost: '#ffe14d'
+      },
+      tracks: [
+        {
+          id: 'arc',
+          short: 'N1 ARC',
+          name: 'ARC CIRCUIT',
+          medals: { bronze: 18.8, silver: 16.2, gold: 14.9, arc: 14.35 },
+          sections: [
+            { n: 22, turn: 0,       slope: 0,      bank: 0,     w: 13.5, wall: true },
+            { n: 10, turn: 0,       slope: 0.04,   bank: 0,     w: 13.5, wall: true, boost: true },
+            { n: 26, turn: -0.0052, slope: 0.04,   bank: -0.18, w: 13.5, wall: true },
+            { n: 12, turn: 0,       slope: 0.0,    bank: 0,     w: 13.5, wall: true, cp: true },
+            { n: 14, turn: 0,       slope: 0.24,   bank: 0,     w: 13.5, wall: true, boost: true },
+            { n: 7,  turn: 0,       slope: -0.08,  bank: 0,     w: 14.0, gap: true },
+            { n: 18, turn: 0,       slope: -0.16,  bank: 0,     w: 14.5, wall: true },
+            { n: 24, turn: 0.0068,  slope: -0.02,  bank: 0.22,  w: 13.5, wall: true },
+            { n: 24, turn: -0.0068, slope: 0.02,   bank: -0.22, w: 13.5, wall: true },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 14.0, wall: true, cp: true },
+            { n: 32, turn: 0.0108,  slope: 0.02,   bank: 0.26,  w: 16.0, wall: true },
+            { n: 14, turn: 0,       slope: -0.14,  bank: 0,     w: 13.5, wall: true, boost: true },
+            { n: 12, turn: 0,       slope: 0.26,   bank: 0,     w: 13.5, wall: true, boost: true },
+            { n: 9,  turn: 0,       slope: -0.12,  bank: 0,     w: 14.5, gap: true },
+            { n: 18, turn: 0,       slope: -0.14,  bank: 0,     w: 14.5, wall: true },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 13.5, wall: true, cp: true },
+            { n: 28, turn: -0.0056, slope: 0.03,   bank: -0.20, w: 14.0, wall: true },
+            { n: 14, turn: 0,       slope: 0.0,    bank: 0,     w: 14.0, wall: true, boost: true },
+            { n: 18, turn: 0,       slope: 0.0,    bank: 0,     w: 14.0, wall: true, finish: true }
+          ]
+        },
+        {
+          id: 'solar',
+          short: 'N2 SOLAR',
+          name: 'SOLAR LOOP',
+          medals: { bronze: 17.0, silver: 14.5, gold: 13.2, arc: 12.60 },
+          sections: [
+            // Fast banked stadium opener
+            { n: 18, turn: 0,       slope: 0.02,   bank: 0,     w: 13.5, wall: true, boost: true },
+            { n: 30, turn: 0.0064,  slope: 0.06,   bank: 0.24,  w: 14.0, wall: true },
+            { n: 10, turn: 0,       slope: 0.02,   bank: 0,     w: 13.5, wall: true, cp: true },
+            // Gentle elevated open sky-bridge (introduces open edges cleanly!)
+            { n: 22, turn: -0.0032, slope: 0.0,    bank: -0.08, w: 11.4, wall: false },
+            { n: 12, turn: 0,       slope: 0.22,   bank: 0,     w: 13.0, wall: true, boost: true },
+            { n: 7,  turn: 0,       slope: -0.08,  bank: 0,     w: 14.0, gap: true },
+            { n: 16, turn: 0,       slope: -0.14,  bank: 0,     w: 14.0, wall: true },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 13.5, wall: true, cp: true },
+            // Sweeping reverse stadium loop
+            { n: 34, turn: -0.0086, slope: 0.04,   bank: -0.26, w: 14.5, wall: true },
+            { n: 14, turn: 0,       slope: -0.12,  bank: 0,     w: 13.5, wall: true, boost: true },
+            { n: 24, turn: 0.0072,  slope: -0.02,  bank: 0.22,  w: 13.5, wall: true },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 13.5, wall: true, cp: true },
+            // Twin tabletop finale into boost straight
+            { n: 13, turn: 0,       slope: 0.24,   bank: 0,     w: 13.5, wall: true, boost: true },
+            { n: 8,  turn: 0,       slope: -0.10,  bank: 0,     w: 14.0, gap: true },
+            { n: 18, turn: 0,       slope: -0.12,  bank: 0,     w: 14.0, wall: true },
+            { n: 24, turn: 0.0048,  slope: 0.02,   bank: 0.16,  w: 14.0, wall: true },
+            { n: 12, turn: 0,       slope: 0,      bank: 0,     w: 14.0, wall: true, boost: true },
+            { n: 18, turn: 0,       slope: 0,      bank: 0,     w: 14.0, wall: true, finish: true }
+          ]
+        },
+        {
+          id: 'pulse',
+          short: 'N3 PULSE',
+          name: 'PULSE RIDGE',
+          medals: { bronze: 17.5, silver: 15.0, gold: 13.65, arc: 13.00 },
+          sections: [
+            // Rolling ridge hills right off the grid
+            { n: 16, turn: 0,       slope: 0.12,   bank: 0,     w: 13.0, wall: true },
+            { n: 14, turn: 0,       slope: -0.16,  bank: 0,     w: 13.0, wall: true, boost: true },
+            { n: 24, turn: -0.0074, slope: 0.04,   bank: -0.22, w: 13.5, wall: true },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 13.0, wall: true, cp: true },
+            // Fast double S-wave
+            { n: 22, turn: 0.0078,  slope: 0.04,   bank: 0.24,  w: 13.0, wall: true },
+            { n: 22, turn: -0.0078, slope: -0.04,  bank: -0.24, w: 13.0, wall: true },
+            { n: 12, turn: 0,       slope: 0.25,   bank: 0,     w: 12.5, wall: true, boost: true },
+            { n: 8,  turn: 0,       slope: -0.10,  bank: 0,     w: 13.5, gap: true },
+            { n: 16, turn: 0,       slope: -0.14,  bank: 0,     w: 13.5, wall: true },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 13.0, wall: true, cp: true },
+            // Wide open ridge sweep (no outer rails!)
+            { n: 26, turn: 0.0056,  slope: 0.02,   bank: 0.18,  w: 11.2, wall: false },
+            // Guarded hairpin turn-around
+            { n: 32, turn: -0.0112, slope: 0.02,   bank: -0.26, w: 15.0, wall: true },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 13.5, wall: true, cp: true },
+            // Downhill turbo launch into Finish Arch
+            { n: 14, turn: 0,       slope: -0.18,  bank: 0,     w: 13.5, wall: true, boost: true },
+            { n: 13, turn: 0,       slope: 0.25,   bank: 0,     w: 13.0, wall: true, boost: true },
+            { n: 9,  turn: 0,       slope: -0.12,  bank: 0,     w: 14.0, gap: true },
+            { n: 20, turn: 0,       slope: -0.10,  bank: 0,     w: 14.0, wall: true, finish: true }
+          ]
+        }
+      ]
+    },
+    fast: {
+      key: 'fast',
+      label: 'FAST',
+      maxSpeed: 114,
+      boostMax: 160,
+      accel: 70,
+      centMult: 1.15,
+      wallScrub: 0.86,
+      theme: {
+        bgTop: '#090205',
+        bgBot: '#2f0915',
+        accent: '#ff2a46',
+        bright: '#ffb0bc',
+        glow: 'rgba(255, 42, 70, 0.50)',
+        grid: 'rgba(255, 42, 70, 0.19)',
+        rail: '#ff5c72',
+        boost: '#ffe14d',
+        ghost: '#4df3ff'
+      },
+      tracks: [
+        {
+          id: 'canyon',
+          short: 'F1 CANYON',
+          name: 'VOLT CANYON',
+          medals: { bronze: 18.8, silver: 16.2, gold: 14.75, arc: 14.10 },
+          sections: [
+            { n: 16, turn: 0,       slope: -0.14,  bank: 0,     w: 11.5, wall: true },
+            { n: 12, turn: 0,       slope: -0.06,  bank: 0,     w: 11.0, wall: true, boost: true },
+            { n: 13, turn: 0,       slope: 0.28,   bank: 0,     w: 10.5, wall: false, boost: true },
+            { n: 11, turn: 0,       slope: -0.12,  bank: 0,     w: 11.0, gap: true },
+            { n: 16, turn: 0,       slope: -0.14,  bank: 0,     w: 10.8, wall: false },
+            { n: 10, turn: 0,       slope: 0.0,    bank: 0,     w: 11.0, wall: true, cp: true },
+            { n: 26, turn: 0.0088,  slope: 0.06,   bank: 0.24,  w: 9.8,  wall: false },
+            { n: 28, turn: -0.0092, slope: -0.04,  bank: -0.24, w: 9.8,  wall: false },
+            { n: 10, turn: 0,       slope: 0.02,   bank: 0,     w: 10.5, wall: true, cp: true },
+            { n: 24, turn: 0.0056,  slope: 0.04,   bank: 0.12,  w: 8.2,  wall: false },
+            { n: 20, turn: -0.0056, slope: -0.04,  bank: -0.12, w: 8.2,  wall: false },
+            { n: 14, turn: 0,       slope: -0.20,  bank: 0,     w: 10.5, wall: true, boost: true },
+            { n: 12, turn: 0,       slope: 0.26,   bank: 0,     w: 9.8,  wall: false, boost: true },
+            { n: 11, turn: 0,       slope: -0.14,  bank: 0,     w: 10.5, gap: true },
+            { n: 18, turn: 0,       slope: -0.12,  bank: 0,     w: 10.2, wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 11.0, wall: true, cp: true },
+            { n: 34, turn: -0.0126, slope: 0.02,   bank: -0.24, w: 11.5, wall: false },
+            { n: 13, turn: 0,       slope: 0.04,   bank: 0,     w: 10.5, wall: true, boost: true },
+            { n: 12, turn: 0,       slope: 0.26,   bank: 0,     w: 9.6,  wall: false, boost: true },
+            { n: 10, turn: 0,       slope: -0.10,  bank: 0,     w: 10.5, gap: true },
+            { n: 20, turn: 0,       slope: -0.08,  bank: 0,     w: 10.5, wall: false, finish: true }
+          ]
+        },
+        {
+          id: 'crimson',
+          short: 'F2 DROP',
+          name: 'CRIMSON DROP',
+          medals: { bronze: 16.5, silver: 13.9, gold: 12.50, arc: 11.85 },
+          sections: [
+            // Steep boost plunge straight into narrow open viaduct
+            { n: 16, turn: 0,       slope: -0.18,  bank: 0,     w: 11.0, wall: true, boost: true },
+            { n: 24, turn: -0.0064, slope: -0.04,  bank: -0.18, w: 8.8,  wall: false },
+            { n: 10, turn: 0,       slope: 0.02,   bank: 0,     w: 10.5, wall: true, cp: true },
+            // Twin open-edge chasm leaps back-to-back!
+            { n: 13, turn: 0,       slope: 0.28,   bank: 0,     w: 9.8,  wall: false, boost: true },
+            { n: 11, turn: 0,       slope: -0.12,  bank: 0,     w: 10.2, gap: true },
+            { n: 18, turn: 0,       slope: -0.14,  bank: 0,     w: 10.0, wall: false, boost: true },
+            { n: 12, turn: 0,       slope: 0.26,   bank: 0,     w: 9.6,  wall: false, boost: true },
+            { n: 11, turn: 0,       slope: -0.12,  bank: 0,     w: 10.4, gap: true },
+            { n: 18, turn: 0,       slope: -0.10,  bank: 0,     w: 10.5, wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 10.8, wall: true, cp: true },
+            // Tight unguarded drift hairpin right
+            { n: 32, turn: 0.0124,  slope: 0.04,   bank: 0.24,  w: 11.4, wall: false },
+            // High-speed crimson canyon sweep left-right
+            { n: 26, turn: -0.0086, slope: 0.04,   bank: -0.22, w: 9.4,  wall: false },
+            { n: 26, turn: 0.0086,  slope: -0.06,  bank: 0.22,  w: 9.4,  wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 10.5, wall: true, cp: true },
+            // Narrow sky-sprint + jump finish
+            { n: 18, turn: 0,       slope: -0.10,  bank: 0,     w: 8.6,  wall: false, boost: true },
+            { n: 12, turn: 0,       slope: 0.26,   bank: 0,     w: 9.2,  wall: false, boost: true },
+            { n: 10, turn: 0,       slope: -0.10,  bank: 0,     w: 10.2, gap: true },
+            { n: 20, turn: 0,       slope: -0.08,  bank: 0,     w: 10.2, wall: false, finish: true }
+          ]
+        },
+        {
+          id: 'razor',
+          short: 'F3 RAZOR',
+          name: 'RAZOR SPINE',
+          medals: { bronze: 17.0, silver: 14.3, gold: 12.90, arc: 12.25 },
+          sections: [
+            // Instant rapid-fire open S-chicanes
+            { n: 16, turn: 0,       slope: 0.02,   bank: 0,     w: 10.8, wall: true, boost: true },
+            { n: 22, turn: 0.0084,  slope: 0.04,   bank: 0.22,  w: 9.2,  wall: false },
+            { n: 22, turn: -0.0088, slope: -0.02,  bank: -0.22, w: 9.2,  wall: false },
+            { n: 22, turn: 0.0084,  slope: 0.02,   bank: 0.22,  w: 9.2,  wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 10.2, wall: true, cp: true },
+            // Cresting ramp jump onto narrow open ridge
+            { n: 13, turn: 0,       slope: 0.28,   bank: 0,     w: 9.4,  wall: false, boost: true },
+            { n: 11, turn: 0,       slope: -0.12,  bank: 0,     w: 9.8,  gap: true },
+            { n: 18, turn: 0,       slope: -0.14,  bank: 0,     w: 9.4,  wall: false },
+            // Cliffside unguarded drift hairpin
+            { n: 34, turn: -0.0128, slope: 0.02,   bank: -0.24, w: 11.2, wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 10.2, wall: true, cp: true },
+            // Thin elevated needle bridge with reverse curve
+            { n: 22, turn: 0.0062,  slope: 0.04,   bank: 0.14,  w: 8.0,  wall: false },
+            { n: 22, turn: -0.0062, slope: -0.04,  bank: -0.14, w: 8.0,  wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 10.0, wall: true, cp: true },
+            // Blind downhill boost plunge into final chasm leap
+            { n: 16, turn: 0,       slope: -0.22,  bank: 0,     w: 9.6,  wall: false, boost: true },
+            { n: 13, turn: 0,       slope: 0.28,   bank: 0,     w: 9.4,  wall: false, boost: true },
+            { n: 11, turn: 0,       slope: -0.12,  bank: 0,     w: 10.2, gap: true },
+            { n: 20, turn: 0,       slope: -0.08,  bank: 0,     w: 10.2, wall: false, finish: true }
+          ]
+        }
+      ]
+    },
+    extreme: {
+      key: 'extreme',
+      label: 'EXTREME',
+      maxSpeed: 124,
+      boostMax: 172,
+      accel: 76,
+      centMult: 1.26,
+      wallScrub: 0.82,
+      theme: {
+        bgTop: '#06020d',
+        bgBot: '#21093d',
+        accent: '#b63dff',
+        bright: '#ecc2ff',
+        glow: 'rgba(182, 61, 255, 0.54)',
+        grid: 'rgba(182, 61, 255, 0.20)',
+        rail: '#d27bff',
+        boost: '#00f5d4',
+        ghost: '#ffe14d'
+      },
+      tracks: [
+        {
+          id: 'vortex',
+          short: 'E1 VORTEX',
+          name: 'HYPER VORTEX',
+          medals: { bronze: 20.0, silver: 17.1, gold: 15.50, arc: 14.75 },
+          sections: [
+            { n: 16, turn: 0,       slope: 0.02,   bank: 0,     w: 10.5, wall: true, boost: true },
+            { n: 34, turn: 0.0096,  slope: 0.10,   bank: 0.28,  w: 9.6,  wall: false },
+            { n: 10, turn: 0,       slope: 0.04,   bank: 0,     w: 10.0, wall: true, cp: true },
+            { n: 13, turn: 0,       slope: 0.29,   bank: 0,     w: 8.8,  wall: false, boost: true },
+            { n: 12, turn: 0,       slope: -0.14,  bank: 0,     w: 9.6,  gap: true },
+            { n: 18, turn: 0,       slope: -0.18,  bank: 0,     w: 9.6,  wall: false },
+            { n: 30, turn: -0.0128, slope: -0.02,  bank: -0.24, w: 10.8, wall: false },
+            { n: 12, turn: 0,       slope: 0,      bank: 0,     w: 10.2, wall: true, cp: true },
+            { n: 30, turn: 0.0132,  slope: 0.04,   bank: 0.24,  w: 10.6, wall: false },
+            { n: 26, turn: -0.0082, slope: 0.06,   bank: -0.22, w: 8.8,  wall: false },
+            { n: 26, turn: 0.0082,  slope: -0.04,  bank: 0.22,  w: 8.8,  wall: false },
+            { n: 16, turn: 0,       slope: -0.18,  bank: 0,     w: 9.8,  wall: false, boost: true },
+            { n: 12, turn: 0,       slope: -0.04,  bank: 0,     w: 9.8,  wall: true, cp: true },
+            { n: 24, turn: -0.0068, slope: 0.04,   bank: -0.16, w: 7.4,  wall: false },
+            { n: 24, turn: 0.0068,  slope: -0.02,  bank: 0.16,  w: 7.4,  wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 9.5,  wall: true, cp: true },
+            { n: 28, turn: -0.0088, slope: 0.08,   bank: -0.24, w: 9.2,  wall: false, boost: true },
+            { n: 13, turn: 0,       slope: 0.29,   bank: 0,     w: 8.6,  wall: false, boost: true },
+            { n: 12, turn: 0,       slope: -0.12,  bank: 0,     w: 9.6,  gap: true },
+            { n: 20, turn: 0,       slope: -0.10,  bank: 0,     w: 9.6,  wall: false, finish: true }
+          ]
+        },
+        {
+          id: 'helix',
+          short: 'E2 HELIX',
+          name: 'ABYSS HELIX',
+          medals: { bronze: 19.0, silver: 16.1, gold: 14.50, arc: 13.75 },
+          sections: [
+            // Ascending open-edge helix spiral right off launch!
+            { n: 14, turn: 0,       slope: 0.04,   bank: 0,     w: 10.0, wall: true, boost: true },
+            { n: 38, turn: -0.0108, slope: 0.10,   bank: -0.28, w: 9.2,  wall: false },
+            { n: 10, turn: 0,       slope: 0.04,   bank: 0,     w: 9.5,  wall: true, cp: true },
+            // Back-to-back mega chasm leaps over the violet abyss!
+            { n: 13, turn: 0,       slope: 0.29,   bank: 0,     w: 8.6,  wall: false, boost: true },
+            { n: 13, turn: 0,       slope: -0.14,  bank: 0,     w: 9.2,  gap: true },
+            { n: 18, turn: 0,       slope: -0.16,  bank: 0,     w: 9.0,  wall: false, boost: true },
+            { n: 13, turn: 0,       slope: 0.29,   bank: 0,     w: 8.6,  wall: false, boost: true },
+            { n: 13, turn: 0,       slope: -0.14,  bank: 0,     w: 9.2,  gap: true },
+            { n: 18, turn: 0,       slope: -0.12,  bank: 0,     w: 9.2,  wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 9.5,  wall: true, cp: true },
+            // Descending reverse open helix
+            { n: 38, turn: 0.0114,  slope: -0.08,  bank: 0.28,  w: 9.2,  wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 9.4,  wall: true, cp: true },
+            // Razor-thin open needle bridge S-weave (7.2 width!)
+            { n: 24, turn: -0.0070, slope: 0.04,   bank: -0.16, w: 7.2,  wall: false },
+            { n: 24, turn: 0.0070,  slope: -0.02,  bank: 0.16,  w: 7.2,  wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 9.2,  wall: true, cp: true },
+            // Final tight open hairpin + turbo launch finish
+            { n: 30, turn: -0.0132, slope: 0.02,   bank: -0.24, w: 10.4, wall: false },
+            { n: 14, turn: 0,       slope: 0.04,   bank: 0,     w: 8.8,  wall: false, boost: true },
+            { n: 13, turn: 0,       slope: 0.29,   bank: 0,     w: 8.4,  wall: false, boost: true },
+            { n: 12, turn: 0,       slope: -0.12,  bank: 0,     w: 9.2,  gap: true },
+            { n: 20, turn: 0,       slope: -0.10,  bank: 0,     w: 9.2,  wall: false, finish: true }
+          ]
+        },
+        {
+          id: 'singularity',
+          short: 'E3 SINGUL',
+          name: 'SINGULARITY',
+          medals: { bronze: 18.5, silver: 15.6, gold: 13.95, arc: 13.20 },
+          sections: [
+            // Ultimate boss track: turbo launch straight into blind open hairpin!
+            { n: 14, turn: 0,       slope: -0.10,  bank: 0,     w: 9.6,  wall: true, boost: true },
+            { n: 32, turn: 0.0132,  slope: 0.02,   bank: 0.24,  w: 10.2, wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 9.4,  wall: true, cp: true },
+            // High-speed open sky-waves (crest hills on narrow ribbon!)
+            { n: 14, turn: 0,       slope: 0.24,   bank: 0,     w: 8.4,  wall: false, boost: true },
+            { n: 12, turn: 0,       slope: -0.22,  bank: 0,     w: 8.4,  wall: false },
+            { n: 13, turn: 0,       slope: 0.29,   bank: 0,     w: 8.4,  wall: false, boost: true },
+            { n: 13, turn: 0,       slope: -0.14,  bank: 0,     w: 9.0,  gap: true },
+            { n: 18, turn: 0,       slope: -0.16,  bank: 0,     w: 9.0,  wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 9.4,  wall: true, cp: true },
+            // Razor-thin S-needle (width 7.0!)
+            { n: 22, turn: -0.0076, slope: 0.04,   bank: -0.18, w: 7.0,  wall: false },
+            { n: 24, turn: 0.0078,  slope: -0.04,  bank: 0.18,  w: 7.0,  wall: false },
+            { n: 22, turn: -0.0076, slope: 0.02,   bank: -0.18, w: 7.0,  wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 9.2,  wall: true, cp: true },
+            // Brutal open double drift switchback
+            { n: 30, turn: 0.0135,  slope: 0.04,   bank: 0.24,  w: 10.2, wall: false },
+            { n: 30, turn: -0.0135, slope: -0.02,  bank: -0.24, w: 10.2, wall: false },
+            { n: 10, turn: 0,       slope: 0,      bank: 0,     w: 9.4,  wall: true, cp: true },
+            // Blinding turbo plunge + 13-seg Singularity chasm leap into Finish!
+            { n: 16, turn: 0,       slope: -0.22,  bank: 0,     w: 8.8,  wall: false, boost: true },
+            { n: 13, turn: 0,       slope: 0.30,   bank: 0,     w: 8.4,  wall: false, boost: true },
+            { n: 13, turn: 0,       slope: -0.14,  bank: 0,     w: 9.0,  gap: true },
+            { n: 22, turn: 0,       slope: -0.10,  bank: 0,     w: 9.2,  wall: false, finish: true }
+          ]
+        }
+      ]
+    }
+  };
+
+  // ============================================================
+  // Build Dense 3D Ribbon Geometry From Track Definition
+  // ============================================================
+  function buildTrack(def) {
+    const nodes = [];
+    const checkpoints = []; // indices of CP nodes (excluding start, including finish)
+    let x = 0, y = 32, z = 0;
+    let yaw = 0;
+    let curTurn = 0, curSlope = 0, curBank = 0, curW = 13.5;
+    let cpNum = 0;
+
+    // Small lead-in behind start line so camera behind car sees track deck cleanly
+    for (let i = -8; i < 0; i++) {
+      nodes.push({
+        s: i * SEG_LEN,
+        x: 0, y: 32, z: i * SEG_LEN,
+        yaw: 0, pitch: 0, bank: 0, kappa: 0,
+        halfW: 13.5, boost: false, gap: false, wall: true,
+        cp: -1, isStart: false, isFinish: false
+      });
+    }
+
+    const startIdx = nodes.length; // index 8 is s=0 (start line)
+
+    for (const sec of def.sections) {
+      const targetTurn = sec.turn || 0;
+      const targetSlope = sec.slope || 0;
+      const targetBank = sec.bank || 0;
+      const targetW = sec.w || 13.5;
+
+      for (let k = 0; k < sec.n; k++) {
+        // Smooth curvature, slope, bank, and width transitions
+        const smooth = sec.gap ? 0.35 : 0.22;
+        curTurn  += (targetTurn  - curTurn)  * smooth;
+        curSlope += (targetSlope - curSlope) * smooth;
+        curBank  += (targetBank  - curBank)  * smooth;
+        curW     += (targetW     - curW)     * 0.18;
+
+        const isStart = (nodes.length === startIdx);
+        let cp = -1;
+        let isFinish = false;
+
+        if (sec.cp && k === Math.floor(sec.n * 0.5)) {
+          cpNum++;
+          cp = cpNum;
+        }
+        if (sec.finish && k === sec.n - 8) {
+          cpNum++;
+          cp = cpNum;
+          isFinish = true;
+        }
+
+        const idx = nodes.length;
+        const s = (idx - startIdx) * SEG_LEN;
+        const pitch = Math.atan(curSlope);
+
+        nodes.push({
+          s, x, y, z,
+          yaw, pitch, bank: curBank, kappa: curTurn,
+          halfW: curW,
+          boost: !!sec.boost && !sec.gap,
+          gap: !!sec.gap,
+          wall: sec.wall !== false && !sec.gap,
+          cp, isStart, isFinish
+        });
+
+        if (cp > 0) {
+          checkpoints.push({ num: cp, nodeIdx: idx, s, isFinish });
+        }
+
+        // Advance 3D centerline
+        yaw += curTurn * SEG_LEN;
+        const cosP = Math.cos(pitch);
+        x += Math.sin(yaw) * cosP * SEG_LEN;
+        z += Math.cos(yaw) * cosP * SEG_LEN;
+        y += Math.sin(pitch) * SEG_LEN;
+        if (y < 6) y = 6; // Keep cleanly above the cyber-grid floor (y=0)
+      }
+    }
+
+    // Run-out deck past finish line
+    for (let k = 0; k < 16; k++) {
+      curTurn *= 0.8;
+      curSlope *= 0.8;
+      curBank *= 0.8;
+      const idx = nodes.length;
+      const s = (idx - startIdx) * SEG_LEN;
+      const pitch = Math.atan(curSlope);
+      nodes.push({
+        s, x, y, z,
+        yaw, pitch, bank: curBank, kappa: curTurn,
+        halfW: curW,
+        boost: false, gap: false, wall: true,
+        cp: -1, isStart: false, isFinish: false
+      });
+      yaw += curTurn * SEG_LEN;
+      x += Math.sin(yaw) * SEG_LEN;
+      z += Math.cos(yaw) * SEG_LEN;
+    }
+
+    // Compute exact orthonormal basis (f, r, u) for every node
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      const b = nodes[Math.min(nodes.length - 1, i + 1)];
+      let fx = b.x - a.x, fy = b.y - a.y, fz = b.z - a.z;
+      const fl = Math.hypot(fx, fy, fz) || 1;
+      fx /= fl; fy /= fl; fz /= fl;
+
+      // Horizontal right vector (cross(worldUp(0,1,0), forward))
+      let rx = fz, ry = 0, rz = -fx;
+      const rl = Math.hypot(rx, rz) || 1;
+      rx /= rl; rz /= rl;
+
+      // Local unbanked up = cross(forward, right)
+      let ux = fy * rz - fz * ry;
+      let uy = fz * rx - fx * rz;
+      let uz = fx * ry - fy * rx;
+      const ul = Math.hypot(ux, uy, uz) || 1;
+      ux /= ul; uy /= ul; uz /= ul;
+
+      // Apply lateral banking rotation around forward axis
+      const cb = Math.cos(a.bank), sb = Math.sin(a.bank);
+      const brx = rx * cb + ux * sb;
+      const bry = ry * cb + uy * sb;
+      const brz = rz * cb + uz * sb;
+      const bux = ux * cb - rx * sb;
+      const buy = uy * cb - ry * sb;
+      const buz = uz * cb - rz * sb;
+
+      a.fx = fx; a.fy = fy; a.fz = fz;
+      a.rx = brx; a.ry = bry; a.rz = brz;
+      a.ux = bux; a.uy = buy; a.uz = buz;
+      a.slope = fy / Math.max(0.2, Math.hypot(fx, fz));
+
+      if (i >= startIdx) {
+        if (a.x < minX) minX = a.x;
+        if (a.x > maxX) maxX = a.x;
+        if (a.z < minZ) minZ = a.z;
+        if (a.z > maxZ) maxZ = a.z;
+      }
+    }
+
+    const finishCp = checkpoints[checkpoints.length - 1];
+    return {
+      def,
+      nodes,
+      startIdx,
+      checkpoints,
+      finishS: finishCp ? finishCp.s : (nodes.length - startIdx - 12) * SEG_LEN,
+      bounds: { minX, maxX, minZ, maxZ }
+    };
+  }
+
+  const BUILT_BY_DIFF = {};
+  for (const dk of DIFF_KEYS) {
+    const dObj = DIFFICULTIES[dk];
+    BUILT_BY_DIFF[dk] = dObj.tracks.map((tDef) => {
+      tDef.theme = dObj.theme;
+      tDef.diffKey = dk;
+      return buildTrack(tDef);
+    });
+  }
+
+  function sampleTrack(track, s) {
+    const fIdx = track.startIdx + s / SEG_LEN;
+    const maxI = track.nodes.length - 2;
+    const clamped = Math.max(0, Math.min(maxI, fIdx));
+    const i0 = Math.floor(clamped);
+    const t = clamped - i0;
+    const a = track.nodes[i0];
+    const b = track.nodes[i0 + 1];
+
+    // Shortest-angle yaw lerp
+    let dYaw = b.yaw - a.yaw;
+    while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+    while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+
+    return {
+      i0,
+      x: a.x + (b.x - a.x) * t,
+      y: a.y + (b.y - a.y) * t,
+      z: a.z + (b.z - a.z) * t,
+      yaw: a.yaw + dYaw * t,
+      pitch: a.pitch + (b.pitch - a.pitch) * t,
+      bank: a.bank + (b.bank - a.bank) * t,
+      kappa: a.kappa + (b.kappa - a.kappa) * t,
+      slope: a.slope + (b.slope - a.slope) * t,
+      halfW: a.halfW + (b.halfW - a.halfW) * t,
+      fx: a.fx + (b.fx - a.fx) * t,
+      fy: a.fy + (b.fy - a.fy) * t,
+      fz: a.fz + (b.fz - a.fz) * t,
+      rx: a.rx + (b.rx - a.rx) * t,
+      ry: a.ry + (b.ry - a.ry) * t,
+      rz: a.rz + (b.rz - a.rz) * t,
+      ux: a.ux + (b.ux - a.ux) * t,
+      uy: a.uy + (b.uy - a.uy) * t,
+      uz: a.uz + (b.uz - a.uz) * t,
+      boost: a.boost || b.boost,
+      gap: a.gap && b.gap,
+      wall: a.wall || b.wall
+    };
+  }
+
+  // ============================================================
+  // Local Storage (Personal Bests, Splits & Ghost Replays)
+  // ============================================================
+  let saveData = {};
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) saveData = JSON.parse(raw) || {};
+  } catch (_) { saveData = {}; }
+
+  function persistSave() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (_) {}
+  }
+
+  function getMedalForTime(def, t) {
+    if (!t || !isFinite(t)) return null;
+    if (t <= def.medals.arc)    return { key: 'arc',    label: 'ARC MEDAL',    cls: 'm-arc' };
+    if (t <= def.medals.gold)   return { key: 'gold',   label: 'GOLD MEDAL',   cls: 'm-gold' };
+    if (t <= def.medals.silver) return { key: 'silver', label: 'SILVER MEDAL', cls: 'm-silver' };
+    if (t <= def.medals.bronze) return { key: 'bronze', label: 'BRONZE MEDAL', cls: 'm-bronze' };
+    return { key: 'none', label: 'FINISHED', cls: '' };
+  }
+
+  function fmtTime(t) {
+    if (!isFinite(t) || t < 0) return '00.000';
+    return t.toFixed(3).padStart(6, '0');
+  }
+
+  // ============================================================
+  // Synthesized Web Audio Engine (Engine Hum + Boost + Splits)
+  // ============================================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = (() => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (_) { return false; } })();
+      this.engineOsc = null;
+      this.engineSub = null;
+      this.engineGain = null;
+      this.engineFilter = null;
+    }
+
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        this.ctx = new AC();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    }
+
+    startEngine() {
+      const ctx = this.ensure();
+      if (!ctx || this.engineOsc) return;
+      try {
+        // Futuristic 4-layer Anti-Gravity Ion Turbine Synthesizer
+        const master = ctx.createGain();
+        master.gain.value = 0.0001;
+        master.connect(ctx.destination);
+
+        // 1. Deep magnetic levitation hum (pure sine + subtle LFO shimmer)
+        const hum = ctx.createOscillator();
+        const humGain = ctx.createGain();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        hum.type = 'sine';
+        hum.frequency.value = 64;
+        humGain.gain.value = 0.42;
+        lfo.type = 'sine';
+        lfo.frequency.value = 7.5;
+        lfoGain.gain.value = 10;
+        lfo.connect(lfoGain).connect(hum.frequency);
+        hum.connect(humGain).connect(master);
+
+        // 2. Dual detuned ion-turbine harmonic whine through resonant bandpass
+        const turbA = ctx.createOscillator();
+        const turbB = ctx.createOscillator();
+        const turbBP = ctx.createBiquadFilter();
+        const turbGain = ctx.createGain();
+        turbA.type = 'sine';
+        turbB.type = 'triangle';
+        turbA.frequency.value = 210;
+        turbB.frequency.value = 424;
+        turbBP.type = 'bandpass';
+        turbBP.frequency.value = 480;
+        turbBP.Q.value = 4.2;
+        turbGain.gain.value = 0.36;
+        turbA.connect(turbBP);
+        turbB.connect(turbBP);
+        turbBP.connect(turbGain).connect(master);
+
+        // 3. Filtered plasma-jet & airbrake rush (looping white noise -> high-Q bandpass)
+        const bufLen = ctx.sampleRate * 1.5;
+        const nBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+        const data = nBuf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+        const noise = ctx.createBufferSource();
+        noise.buffer = nBuf;
+        noise.loop = true;
+        const airBP = ctx.createBiquadFilter();
+        airBP.type = 'bandpass';
+        airBP.frequency.value = 1100;
+        airBP.Q.value = 3.2;
+        const airGain = ctx.createGain();
+        airGain.gain.value = 0.08;
+        noise.connect(airBP).connect(airGain).connect(master);
+
+        hum.start();
+        lfo.start();
+        turbA.start();
+        turbB.start();
+        noise.start();
+
+        this.engineOsc = turbA;
+        this.engineSub = hum;
+        this.turbB = turbB;
+        this.lfo = lfo;
+        this.turbBP = turbBP;
+        this.airBP = airBP;
+        this.airGain = airGain;
+        this.engineGain = master;
+      } catch (_) {}
+    }
+
+    updateEngine(speedRatio, boosting, airborne, drifting, active) {
+      if (!this.engineOsc || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (this.muted || !active) {
+        this.engineGain.gain.setTargetAtTime(0.0001, now, 0.06);
+        return;
+      }
+      const s = Math.max(0, Math.min(1.4, speedRatio));
+      // Sleek ascending sci-fi ion-turbine pitch (no lawnmower buzz!)
+      const humFreq = 58 + s * 92 + (boosting ? 36 : 0) + (airborne ? 18 : 0);
+      const tFreq = 185 + s * 460 + (boosting ? 220 : 0) + (airborne ? 95 : 0);
+      this.engineSub.frequency.setTargetAtTime(humFreq, now, 0.045);
+      this.engineOsc.frequency.setTargetAtTime(tFreq, now, 0.04);
+      this.turbB.frequency.setTargetAtTime(tFreq * 2.012 + (drifting ? 45 : 0), now, 0.04);
+      this.lfo.frequency.setTargetAtTime(6.5 + s * 13 + (boosting ? 8 : 0), now, 0.06);
+      this.turbBP.frequency.setTargetAtTime(380 + s * 1750 + (boosting ? 950 : 0), now, 0.05);
+
+      // Plasma jet & airbrake hiss layer
+      const jetFreq = drifting ? 2600 : (boosting ? 2100 : 800 + s * 1200);
+      const jetVol = 0.05 + s * 0.14 + (boosting ? 0.18 : 0) + (drifting ? 0.16 : 0);
+      this.airBP.frequency.setTargetAtTime(jetFreq, now, 0.04);
+      this.airGain.gain.setTargetAtTime(jetVol, now, 0.05);
+
+      const vol = 0.036 + s * 0.048 + (boosting ? 0.028 : 0);
+      this.engineGain.gain.setTargetAtTime(vol, now, 0.06);
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      try { localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0'); } catch (_) {}
+      if (this.muted && this.engineGain && this.ctx) {
+        this.engineGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
+      }
+      return this.muted;
+    }
+
+    playBeep(freq, dur = 0.11, vol = 0.1, type = 'triangle') {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    playBoost() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.22);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+
+    playCheckpoint(ahead) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const notes = ahead === true ? [523.25, 659.25, 880] : (ahead === false ? [440, 392] : [440, 659.25]);
+      const now = ctx.currentTime;
+      notes.forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.055);
+        gain.gain.setValueAtTime(0.09, now + i * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.16);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + i * 0.055);
+        osc.stop(now + i * 0.055 + 0.18);
+      });
+    }
+
+    playLand() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(120, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    playWallScrape() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(75, now + 0.08);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    }
+
+    playFinish() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.075);
+        gain.gain.setValueAtTime(0.12, now + i * 0.075);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.34);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + i * 0.075);
+        osc.stop(now + i * 0.075 + 0.36);
+      });
+    }
+  }
+
+  const sound = new SoundEngine();
+
+  // ============================================================
+  // DOM & Canvas References
+  // ============================================================
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const miniCanvas = document.getElementById('minimap');
+  const mctx = miniCanvas.getContext('2d');
+
+  const menuOverlay = document.getElementById('menu-overlay');
+  const goOverlay = document.getElementById('gameover-overlay');
+  const touchControls = document.getElementById('touch-controls');
+
+  const hudTrack = document.getElementById('hud-track');
+  const hudCp = document.getElementById('hud-cp');
+  const hudBest = document.getElementById('hud-best');
+  const hudTime = document.getElementById('hud-time');
+  const hudSpeed = document.getElementById('hud-speed');
+  const speedFill = document.getElementById('speed-bar-fill');
+  const statusPill = document.getElementById('status-pill');
+  const splitBanner = document.getElementById('split-banner');
+  const splitText = document.getElementById('split-text');
+  const countdownText = document.getElementById('countdown-text');
+
+  const btnMute = document.getElementById('btn-mute');
+  const btnRestart = document.getElementById('btn-restart');
+  const btnCp = document.getElementById('btn-cp');
+  const btnStart = document.getElementById('btn-start');
+  const btnRetry = document.getElementById('btn-retry');
+  const btnNext = document.getElementById('btn-next');
+  const btnMenu = document.getElementById('btn-menu');
+
+  const goTrackLabel = document.getElementById('go-track-label');
+  const goTime = document.getElementById('go-time');
+  const goMedal = document.getElementById('go-medal');
+  const goMeta = document.getElementById('go-meta');
+
+  btnMute.querySelector('span').textContent = sound.muted ? 'SFX OFF' : 'SFX ON';
+
+  // ============================================================
+  // Game State
+  // ============================================================
+  let W = window.innerWidth, H = window.innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 2);
+  let currentDiffKey = 'normal';
+  let diffCfg = DIFFICULTIES.normal;
+  let trackIdx = 0;
+  let track = BUILT_BY_DIFF.normal[0];
+  let state = 'menu'; // 'menu' | 'countdown' | 'racing' | 'finish'
+
+  let raceTime = 0;
+  let countdownTimer = 0;
+  let lastCountdownNum = -1;
+  let globalT = 0;
+  let splitHideTimer = 0;
+  let boostSfxCooldown = 0;
+  let wallSfxCooldown = 0;
+
+  // Glider Physics State
+  const car = {
+    s: 0,
+    lat: 0,
+    y: 32,
+    vy: 0,
+    speed: 0,
+    vLat: 0,
+    yawOff: 0,
+    steerVis: 0,
+    rollVis: 0,
+    pitchVis: 0,
+    airborne: false,
+    drifting: false,
+    boosting: 0,
+    falling: false,
+    fallTimer: 0,
+    cpIndex: 0,
+    cpRespawnS: 0,
+    cpRespawnY: 32,
+    cpSplits: []
+  };
+
+  // Smooth Chase Camera State
+  const cam = {
+    x: 0, y: 31, z: -18,
+    tx: 0, ty: 26, tz: 24,
+    bank: 0,
+    fov: 68,
+    shake: 0
+  };
+
+  // Ghost Recording & Playback
+  let currentGhost = [];
+  let ghostSampleAcc = 0;
+
+  // 3D Spark Particles & Tire Trails
+  const sparks = [];
+  const trails = [];
+
+  // Input State
+  const input = {
+    gas: false,
+    brake: false,
+    left: false,
+    right: false
+  };
+
+  // ============================================================
+  // Theme, Difficulty & Track Selection
+  // ============================================================
+  function applyTheme(tDef) {
+    const r = document.documentElement.style;
+    r.setProperty('--accent', tDef.theme.accent);
+    r.setProperty('--accent-bright', tDef.theme.bright);
+    r.setProperty('--accent-glow', tDef.theme.glow);
+    hudTrack.textContent = tDef.short;
+  }
+
+  function refreshMenuStats() {
+    // Update medal count badge on all 3 SPARKADE difficulty buttons
+    for (const dk of DIFF_KEYS) {
+      let earned = 0;
+      for (const td of DIFFICULTIES[dk].tracks) {
+        const rec = saveData[td.id];
+        if (rec && rec.best && rec.best <= td.medals.bronze) earned++;
+      }
+      const db = document.getElementById(`db-${dk}`);
+      if (db) db.textContent = `${earned} / 3 MEDALS`;
+    }
+
+    const secLbl = document.getElementById('track-section-lbl');
+    if (secLbl) secLbl.textContent = `${diffCfg.label} TRACKS`;
+
+    const list = diffCfg.tracks;
+    for (let i = 0; i < list.length; i++) {
+      const def = list[i];
+      const rec = saveData[def.id];
+      const tn = document.getElementById(`tn-${i}`);
+      const tb = document.getElementById(`tb-${i}`);
+      const tm = document.getElementById(`tm-${i}`);
+      if (tn) tn.textContent = def.name;
+      if (rec && rec.best) {
+        tb.textContent = rec.best.toFixed(2) + 's';
+        const m = getMedalForTime(def, rec.best);
+        tm.textContent = m ? m.label.replace(' MEDAL', '') : 'DONE';
+        tm.className = 't-medal ' + (m ? m.cls : '');
+      } else {
+        tb.textContent = '—';
+        tm.textContent = 'UNPLAYED';
+        tm.className = 't-medal';
+      }
+    }
+    const cur = list[trackIdx];
+    document.getElementById('mt-bronze').textContent = cur.medals.bronze.toFixed(2) + 's';
+    document.getElementById('mt-silver').textContent = cur.medals.silver.toFixed(2) + 's';
+    document.getElementById('mt-gold').textContent   = cur.medals.gold.toFixed(2) + 's';
+    document.getElementById('mt-arc').textContent    = cur.medals.arc.toFixed(2) + 's';
+
+    const pb = saveData[cur.id] && saveData[cur.id].best;
+    hudBest.textContent = pb ? pb.toFixed(2) + 's' : cur.medals.gold.toFixed(2) + 's';
+  }
+
+  function selectDifficulty(key, keepTrackIdx = false) {
+    if (!DIFFICULTIES[key]) return;
+    currentDiffKey = key;
+    diffCfg = DIFFICULTIES[key];
+    document.querySelectorAll('.diff-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.diff === key);
+    });
+    selectTrack(keepTrackIdx ? trackIdx : 0);
+  }
+
+  function selectTrack(idx) {
+    const list = BUILT_BY_DIFF[currentDiffKey];
+    trackIdx = ((idx % list.length) + list.length) % list.length;
+    track = list[trackIdx];
+    applyTheme(track.def);
+    document.querySelectorAll('.track-btn').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.track) === trackIdx);
+    });
+    refreshMenuStats();
+    resetCarToStart();
+  }
+
+  // ============================================================
+  // Race Lifecycle
+  // ============================================================
+  function resetCarToStart() {
+    const p0 = sampleTrack(track, 0);
+    car.s = 0;
+    car.lat = 0;
+    car.y = p0.y;
+    car.vy = 0;
+    car.speed = 0;
+    car.vLat = 0;
+    car.yawOff = 0;
+    car.steerVis = 0;
+    car.rollVis = 0;
+    car.pitchVis = p0.pitch;
+    car.airborne = false;
+    car.drifting = false;
+    car.boosting = 0;
+    car.falling = false;
+    car.fallTimer = 0;
+    car.cpIndex = 0;
+    car.cpRespawnS = 0;
+    car.cpRespawnY = p0.y;
+    car.cpSplits = [];
+
+    sparks.length = 0;
+    trails.length = 0;
+    currentGhost = [];
+    ghostSampleAcc = 0;
+
+    // Snap camera cleanly behind car
+    cam.x = p0.x - p0.fx * 19 + p0.ux * 7.2;
+    cam.y = p0.y - p0.fy * 19 + p0.uy * 7.2;
+    cam.z = p0.z - p0.fz * 19 + p0.uz * 7.2;
+    cam.tx = p0.x + p0.fx * 28;
+    cam.ty = p0.y + p0.fy * 28 + 2.5;
+    cam.tz = p0.z + p0.fz * 28;
+    cam.bank = p0.bank;
+    cam.fov = 68;
+    cam.shake = 0;
+
+    hudCp.textContent = `0 / ${track.checkpoints.length}`;
+    hudTime.textContent = '00.000';
+    hudSpeed.textContent = '0';
+    speedFill.style.width = '0%';
+    statusPill.textContent = 'READY';
+    splitBanner.classList.remove('show');
+  }
+
+  let goHideTimeout = null;
+  function startRace(quick = false) {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    if (goHideTimeout) { clearTimeout(goHideTimeout); goHideTimeout = null; }
+    countdownText.classList.remove('show');
+    sound.startEngine();
+    menuOverlay.classList.add('hidden');
+    goOverlay.classList.add('hidden');
+    touchControls.classList.add('active');
+
+    resetCarToStart();
+    raceTime = 0;
+    state = 'countdown';
+    countdownTimer = quick ? 0.35 : 1.75;
+    lastCountdownNum = -1;
+    refreshMenuStats();
+  }
+
+  function respawnAtCheckpoint() {
+    if (state !== 'racing') return;
+    const sp = sampleTrack(track, car.cpRespawnS);
+    car.s = car.cpRespawnS;
+    car.lat = 0;
+    car.y = sp.y + 0.4;
+    car.vy = 0;
+    car.speed = Math.min(car.speed, 18);
+    car.vLat = 0;
+    car.yawOff = 0;
+    car.airborne = false;
+    car.falling = false;
+    car.fallTimer = 0;
+    car.boosting = 0;
+    cam.shake = 0.25;
+    showSplit('RESPAWN CP ' + car.cpIndex, 'neutral');
+    sound.playBeep(310, 0.14, 0.08, 'sawtooth');
+  }
+
+  function showSplit(text, cls) {
+    splitText.textContent = text;
+    splitBanner.className = 'show ' + cls;
+    splitHideTimer = 1.9;
+  }
+
+  function computeTrackPoints(def, t) {
+    if (!t || !isFinite(t) || t <= 0) return 0;
+    const raw = Math.round(10000 - (t - def.medals.arc) * 1600);
+    return Math.max(500, raw);
+  }
+
+  function syncCupScores() {
+    const cup = { normal: 0, fast: 0, extreme: 0 };
+    for (const dk of DIFF_KEYS) {
+      let sum = 0;
+      for (const td of DIFFICULTIES[dk].tracks) {
+        const rec = saveData[td.id];
+        if (rec && rec.best) sum += computeTrackPoints(td, rec.best);
+      }
+      cup[dk] = sum;
+    }
+    try { localStorage.setItem(CUP_STORAGE_KEY, JSON.stringify(cup)); } catch (_) {}
+    return cup;
+  }
+
+  function finishRace() {
+    state = 'finish';
+    touchControls.classList.remove('active');
+    sound.playFinish();
+
+    const def = track.def;
+    const prev = saveData[def.id];
+    const prevBest = prev ? prev.best : null;
+    const isPB = !prevBest || raceTime < prevBest;
+    const delta = prevBest ? (raceTime - prevBest) : null;
+
+    if (isPB) {
+      // Save PB + splits + compressed ghost replay!
+      currentGhost.push([+raceTime.toFixed(3), +car.s.toFixed(1), +car.lat.toFixed(2), +car.y.toFixed(2), +car.yawOff.toFixed(3)]);
+      saveData[def.id] = {
+        best: +raceTime.toFixed(3),
+        splits: car.cpSplits.slice(),
+        ghost: currentGhost
+      };
+      persistSave();
+    }
+
+    const cup = syncCupScores();
+    const runPts = computeTrackPoints(def, raceTime);
+    const cupPts = cup[currentDiffKey] || runPts;
+
+    const medal = getMedalForTime(def, raceTime);
+    goTrackLabel.textContent = `${diffCfg.label} · ${def.name}`;
+    goTime.textContent = raceTime.toFixed(3) + 's';
+    goMedal.textContent = medal ? `★ ${medal.label} ★` : 'FINISHED';
+    goMedal.className = 'finish-medal ' + (medal ? medal.cls : '');
+
+    if (isPB) {
+      const pbTxt = delta !== null ? `★ NEW PB (${delta.toFixed(3)}s)` : '★ FIRST PB · GHOST SAVED';
+      goMeta.textContent = `${pbTxt} · ${diffCfg.label} CUP: ${cupPts.toLocaleString()} PTS`;
+    } else {
+      goMeta.textContent = `+${delta.toFixed(3)}s VS BEST · ${diffCfg.label} CUP: ${cupPts.toLocaleString()} PTS`;
+    }
+
+    refreshMenuStats();
+    goOverlay.classList.remove('hidden');
+    if (window.SparkadeScores) window.SparkadeScores.show({ game: 'apexwire', score: cupPts, mode: currentDiffKey, overlay: goOverlay });
+  }
+
+  function openMenu() {
+    state = 'menu';
+    touchControls.classList.remove('active');
+    goOverlay.classList.add('hidden');
+    menuOverlay.classList.remove('hidden');
+    countdownText.classList.remove('show');
+    refreshMenuStats();
+  }
+
+  // ============================================================
+  // Ghost Interpolation
+  // ============================================================
+  function sampleGhost(t) {
+    const rec = saveData[track.def.id];
+    if (!rec || !Array.isArray(rec.ghost) || rec.ghost.length < 2) return null;
+    const g = rec.ghost;
+    if (t <= g[0][0]) return { s: g[0][1], lat: g[0][2], y: g[0][3], yawOff: g[0][4] };
+    const last = g[g.length - 1];
+    if (t >= last[0]) return { s: last[1], lat: last[2], y: last[3], yawOff: last[4] };
+
+    // Binary search
+    let lo = 0, hi = g.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (g[mid][0] <= t) lo = mid; else hi = mid;
+    }
+    const a = g[lo], b = g[hi];
+    const frac = (t - a[0]) / Math.max(0.0001, b[0] - a[0]);
+    return {
+      s: a[1] + (b[1] - a[1]) * frac,
+      lat: a[2] + (b[2] - a[2]) * frac,
+      y: a[3] + (b[3] - a[3]) * frac,
+      yawOff: a[4] + (b[4] - a[4]) * frac
+    };
+  }
+
+  // ============================================================
+  // 3D Spark Emitter
+  // ============================================================
+  function emitSpark(wx, wy, wz, vx, vy, vz, color, life = 0.35) {
+    if (sparks.length > 140) return;
+    sparks.push({ x: wx, y: wy, z: wz, vx, vy, vz, life, maxLife: life, color });
+  }
+
+  // ============================================================
+  // Physics Update
+  // ============================================================
+  function updatePhysics(dt) {
+    globalT += dt;
+    if (boostSfxCooldown > 0) boostSfxCooldown -= dt;
+    if (wallSfxCooldown > 0) wallSfxCooldown -= dt;
+    if (splitHideTimer > 0) {
+      splitHideTimer -= dt;
+      if (splitHideTimer <= 0) splitBanner.classList.remove('show');
+    }
+
+    // Update 3D sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.life -= dt;
+      if (p.life <= 0) { sparks.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vy -= 42 * dt;
+    }
+
+    // Update tire trails
+    for (let i = trails.length - 1; i >= 0; i--) {
+      trails[i].life -= dt;
+      if (trails[i].life <= 0) trails.splice(i, 1);
+    }
+
+    if (state === 'menu' || state === 'finish') {
+      // Gentle cinematic camera orbit in menu/finish
+      const p0 = sampleTrack(track, state === 'finish' ? car.s : 18);
+      const orbitA = globalT * 0.28;
+      cam.x = p0.x + Math.sin(orbitA) * 26;
+      cam.y = p0.y + 11 + Math.sin(globalT * 0.7) * 1.6;
+      cam.z = p0.z - Math.cos(orbitA) * 26;
+      cam.tx = p0.x;
+      cam.ty = p0.y + 2;
+      cam.tz = p0.z;
+      cam.bank = 0;
+      cam.fov = 66;
+      sound.updateEngine(0, false, false, false, false);
+      return;
+    }
+
+    if (state === 'countdown') {
+      countdownTimer -= dt;
+      const num = Math.ceil(countdownTimer * 1.7);
+      if (num !== lastCountdownNum && num >= 1) {
+        lastCountdownNum = num;
+        countdownText.textContent = String(Math.min(3, num));
+        countdownText.classList.add('show');
+        sound.playBeep(440, 0.12, 0.11, 'triangle');
+      }
+      if (countdownTimer <= 0) {
+        state = 'racing';
+        countdownText.textContent = 'GO!';
+        countdownText.classList.add('show');
+        sound.playBeep(880, 0.22, 0.13, 'sawtooth');
+        goHideTimeout = setTimeout(() => countdownText.classList.remove('show'), 420);
+      }
+      // Subtle revving engine if holding gas on the grid!
+      sound.updateEngine(input.gas ? 0.28 : 0.04, false, false, false, true);
+      return;
+    }
+
+    // === RACING ===
+    raceTime += dt;
+    hudTime.textContent = fmtTime(raceTime);
+
+    const steerIn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const gasIn = input.gas ? 1 : 0;
+    const brakeIn = input.brake ? 1 : 0;
+
+    // Falling into neon abyss -> auto respawn at checkpoint
+    if (car.falling) {
+      car.fallTimer += dt;
+      car.vy -= GRAVITY * dt;
+      car.y += car.vy * dt;
+      car.s += car.speed * 0.45 * dt;
+      car.lat += car.vLat * dt;
+      if (car.fallTimer >= 0.65) {
+        respawnAtCheckpoint();
+      }
+      updateCamera(dt);
+      sound.updateEngine(0.1, false, true, false, true);
+      return;
+    }
+
+    const pt = sampleTrack(track, car.s);
+    const overDeck = !pt.gap && (Math.abs(car.lat) <= pt.halfW + 0.8);
+
+    // Boosting pads
+    if (!car.airborne && overDeck && pt.boost) {
+      car.boosting = Math.max(car.boosting, 0.42);
+      if (boostSfxCooldown <= 0) {
+        sound.playBoost();
+        boostSfxCooldown = 0.38;
+      }
+    }
+    if (car.boosting > 0) car.boosting = Math.max(0, car.boosting - dt);
+
+    // Drift detection (brake + steering at speed on ground)
+    const wantDrift = !car.airborne && brakeIn && Math.abs(steerIn) > 0 && car.speed > 42;
+    car.drifting = wantDrift;
+
+    // Longitudinal acceleration (scaled per difficulty)
+    const maxSpd = diffCfg.maxSpeed;
+    const boostSpd = diffCfg.boostMax;
+    const curMax = car.boosting > 0 ? boostSpd : maxSpd;
+    if (!car.airborne) {
+      // Slope gravity assist/resistance
+      car.speed -= pt.slope * 26 * dt;
+
+      if (car.boosting > 0) {
+        car.speed += 132 * dt;
+      } else if (gasIn && !wantDrift) {
+        const accelScale = 1 - 0.42 * Math.min(1, car.speed / maxSpd);
+        car.speed += diffCfg.accel * accelScale * dt;
+      } else if (wantDrift) {
+        // Drifting scrubs gentle speed while keeping momentum high
+        car.speed += (gasIn ? -12 : -28) * dt;
+      } else if (brakeIn) {
+        car.speed -= BRAKE_DECEL * dt;
+      } else {
+        car.speed -= COAST_DECEL * dt;
+      }
+
+      // Aerodynamic cap decay when boost ends
+      if (car.speed > curMax) {
+        car.speed += (curMax - car.speed) * Math.min(1, dt * 2.4);
+      }
+      if (car.speed < 0) car.speed = 0;
+    } else {
+      // Minimal air drag
+      car.speed = Math.max(0, car.speed - 4 * dt);
+    }
+
+    // Steering & Centrifugal Curve Physics
+    const speedNorm = Math.min(1, car.speed / 70);
+    const steerAuthority = car.airborne ? 10 : (car.drifting ? 64 : 45);
+    const lateralGrip = car.airborne ? 0.5 : (car.drifting ? 3.2 : 6.4);
+
+    // Centrifugal force pushes glider outward in curves; banking helps hold it in!
+    const bankAssist = Math.sin(pt.bank) * 40;
+    const centrifugal = car.airborne ? 0 : (car.speed * car.speed * pt.kappa * diffCfg.centMult - bankAssist);
+
+    // Desired lateral velocity from steering
+    const targetSteerV = steerIn * steerAuthority * (0.28 + 0.72 * speedNorm);
+    car.vLat += (targetSteerV - car.vLat) * Math.min(1, lateralGrip * dt);
+    car.vLat -= centrifugal * dt;
+    car.vLat = Math.max(-52, Math.min(52, car.vLat));
+
+    // Visual glider yaw slip & dramatic anti-grav banking roll into turns!
+    const targetYaw = steerIn * (car.drifting ? 0.32 : 0.13) * speedNorm + (car.vLat * 0.0045);
+    car.yawOff += (targetYaw - car.yawOff) * Math.min(1, dt * 10);
+    car.steerVis += (steerIn - car.steerVis) * Math.min(1, dt * 14);
+    const targetRoll = -steerIn * (car.drifting ? 0.56 : 0.36) * (0.35 + 0.65 * speedNorm);
+    car.rollVis += (targetRoll - car.rollVis) * Math.min(1, dt * 9);
+
+    // Advance along spline
+    const prevS = car.s;
+    car.s += car.speed * dt;
+    car.lat += car.vLat * dt;
+
+    // Sample new road deck height & edges
+    const np = sampleTrack(track, car.s);
+    const hasDeckNow = !np.gap && (Math.abs(car.lat) <= np.halfW + 0.9);
+    const deckY = np.y + Math.sin(np.bank) * car.lat;
+
+    // Guardrail vs Open-Edge check
+    if (!car.airborne || Math.abs(car.y - deckY) < 4.5) {
+      if (np.wall && !np.gap) {
+        const maxLat = np.halfW - CAR_HALF_W;
+        if (Math.abs(car.lat) > maxLat) {
+          const sign = Math.sign(car.lat);
+          car.lat = sign * maxLat;
+          car.vLat = -sign * Math.abs(car.vLat) * 0.35;
+          car.speed *= diffCfg.wallScrub;
+          cam.shake = Math.max(cam.shake, 0.25);
+          if (wallSfxCooldown <= 0) {
+            sound.playWallScrape();
+            wallSfxCooldown = 0.18;
+          }
+          const wx = np.x + np.rx * car.lat;
+          const wy = deckY + 1.0;
+          const wz = np.z + np.rz * car.lat;
+          for (let k = 0; k < 5; k++) {
+            emitSpark(wx, wy, wz, (Math.random() - 0.5) * 18, 6 + Math.random() * 14, (Math.random() - 0.5) * 18, track.def.theme.bright, 0.28);
+          }
+        }
+      }
+    }
+
+    // Vertical / Jump / Landing Physics
+    if (!car.airborne) {
+      if (!hasDeckNow) {
+        // Launched off ramp or drove off open sky-bridge!
+        car.airborne = true;
+        car.vy = car.speed * Math.sin(pt.pitch);
+        if (Math.abs(car.lat) > np.halfW + 0.9 && !np.gap) {
+          car.falling = true;
+          car.fallTimer = 0;
+        }
+      } else {
+        // Check crest launch (if slope drops sharply faster than gravity pulls down!)
+        const expectedVy = car.speed * Math.sin(pt.pitch);
+        const predictedY = car.y + expectedVy * dt - 0.5 * GRAVITY * dt * dt;
+        if (predictedY > deckY + 0.38 && car.speed > 55) {
+          car.airborne = true;
+          car.vy = expectedVy;
+          car.y = predictedY;
+        } else {
+          car.y = deckY;
+          car.vy = car.speed * Math.sin(np.pitch);
+          car.pitchVis += (np.pitch - car.pitchVis) * Math.min(1, dt * 14);
+        }
+      }
+    } else {
+      car.vy -= GRAVITY * dt;
+      car.y += car.vy * dt;
+      const airPitch = Math.atan2(car.vy, Math.max(25, car.speed)) * 0.85;
+      car.pitchVis += (airPitch - car.pitchVis) * Math.min(1, dt * 6);
+
+      // Landing check
+      if (hasDeckNow && car.y <= deckY && car.vy <= 8 && car.y >= deckY - 6.5) {
+        const impact = Math.abs(car.vy);
+        car.y = deckY;
+        car.vy = 0;
+        car.airborne = false;
+        if (impact > 12) {
+          sound.playLand();
+          cam.shake = Math.min(0.35, impact * 0.008);
+          const wx = np.x + np.rx * car.lat;
+          const wz = np.z + np.rz * car.lat;
+          for (let k = 0; k < 10; k++) {
+            emitSpark(wx, deckY + 0.5, wz, (Math.random() - 0.5) * 24, 5 + Math.random() * 14, (Math.random() - 0.5) * 24, track.def.theme.accent, 0.36);
+          }
+        }
+      } else if (car.y < np.y - 24 || car.y < 1) {
+        // Fell into the neon abyss below the track!
+        car.falling = true;
+        car.fallTimer = 0.35;
+      }
+    }
+
+    // Drift & Boost visual sparks + twin wingtip plasma trails
+    if ((car.drifting || car.boosting > 0) && car.speed > 35) {
+      const wx = np.x + np.rx * car.lat;
+      const wz = np.z + np.rz * car.lat;
+      const col = car.boosting > 0 ? track.def.theme.boost : track.def.theme.bright;
+      if (!car.airborne && Math.random() < 0.72) {
+        emitSpark(
+          wx + (Math.random() - 0.5) * 2.4,
+          car.y + 0.55,
+          wz + (Math.random() - 0.5) * 2.4,
+          -np.fx * 14 + (Math.random() - 0.5) * 14,
+          3 + Math.random() * 9,
+          -np.fz * 14 + (Math.random() - 0.5) * 14,
+          col,
+          0.25
+        );
+      }
+      const hoverH = 0.85 + Math.sin(globalT * 6.5) * 0.12;
+      const rollSin = Math.sin(car.rollVis), rollCos = Math.cos(car.rollVis);
+      const wingSpan = 2.65;
+      trails.push({
+        lx: wx - np.rx * (wingSpan * rollCos) - np.fx * 2.3,
+        ly: car.y + hoverH - wingSpan * rollSin + 0.45,
+        lz: wz - np.rz * (wingSpan * rollCos) - np.fz * 2.3,
+        rx: wx + np.rx * (wingSpan * rollCos) - np.fx * 2.3,
+        ry: car.y + hoverH + wingSpan * rollSin + 0.45,
+        rz: wz + np.rz * (wingSpan * rollCos) - np.fz * 2.3,
+        color: col, life: 0.46, maxLife: 0.46
+      });
+    }
+
+    // Record ghost sample every 50ms
+    ghostSampleAcc += dt;
+    if (ghostSampleAcc >= 0.05) {
+      ghostSampleAcc -= 0.05;
+      currentGhost.push([+raceTime.toFixed(3), +car.s.toFixed(1), +car.lat.toFixed(2), +car.y.toFixed(2), +car.yawOff.toFixed(3)]);
+    }
+
+    // Checkpoint & Finish Crossing Check
+    if (car.cpIndex < track.checkpoints.length) {
+      const nextCp = track.checkpoints[car.cpIndex];
+      if (prevS < nextCp.s && car.s >= nextCp.s) {
+        car.cpSplits.push(+raceTime.toFixed(3));
+        car.cpIndex++;
+        car.cpRespawnS = nextCp.s;
+        car.cpRespawnY = track.nodes[nextCp.nodeIdx].y;
+        hudCp.textContent = `${car.cpIndex} / ${track.checkpoints.length}`;
+
+        if (nextCp.isFinish) {
+          finishRace();
+          return;
+        } else {
+          const rec = saveData[track.def.id];
+          const pbSplit = rec && rec.splits && rec.splits[car.cpIndex - 1];
+          if (typeof pbSplit === 'number') {
+            const diff = raceTime - pbSplit;
+            const sign = diff <= 0 ? '' : '+';
+            showSplit(`${sign}${diff.toFixed(2)}s`, diff <= 0 ? 'ahead' : 'behind');
+            sound.playCheckpoint(diff <= 0);
+          } else {
+            showSplit(`CP ${car.cpIndex} · ${raceTime.toFixed(2)}s`, 'neutral');
+            sound.playCheckpoint(null);
+          }
+        }
+      }
+    }
+
+    // Update HUD readouts
+    const kmh = Math.round(car.speed * SPEED_TO_KMH);
+    hudSpeed.textContent = String(kmh);
+    const pct = Math.min(100, (car.speed / diffCfg.boostMax) * 100);
+    speedFill.style.width = pct.toFixed(1) + '%';
+    speedFill.style.background = car.boosting > 0 ? track.def.theme.boost : track.def.theme.accent;
+
+    if (car.boosting > 0) statusPill.textContent = '⚡ TURBO OVERDRIVE';
+    else if (car.airborne) statusPill.textContent = '▲ SKY GLIDE';
+    else if (car.drifting) statusPill.textContent = '◈ AIRBRAKE DRIFT';
+    else statusPill.textContent = 'AG CRUISE';
+
+    sound.updateEngine(Math.min(1.2, car.speed / diffCfg.maxSpeed), car.boosting > 0, car.airborne, car.drifting, true);
+    updateCamera(dt);
+  }
+
+  function updateCamera(dt) {
+    const pt = sampleTrack(track, car.s);
+    const wx = pt.x + pt.rx * car.lat;
+    const wy = car.y;
+    const wz = pt.z + pt.rz * car.lat;
+
+    // Look ahead point along track
+    const ahead = sampleTrack(track, car.s + 32);
+    const ax = ahead.x + ahead.rx * (car.lat * 0.45);
+    const ay = ahead.y + (car.airborne ? 0.5 : 2.2);
+    const az = ahead.z + ahead.rz * (car.lat * 0.45);
+
+    // Dynamic chase camera distance & FOV based on speed/boost
+    const boostFov = car.boosting > 0 ? 12 : 0;
+    const targetFov = 66 + (car.speed / diffCfg.maxSpeed) * 14 + boostFov;
+    cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 6);
+
+    const camBack = 18.5 + (car.speed / diffCfg.maxSpeed) * 3.5;
+    const camUp = 6.6 + (car.airborne ? 2.0 : 0);
+
+    const desX = wx - pt.fx * camBack + pt.ux * camUp;
+    const desY = wy - pt.fy * camBack + pt.uy * camUp + (car.airborne ? 1.0 : 0);
+    const desZ = wz - pt.fz * camBack + pt.uz * camUp;
+
+    const lag = Math.min(1, dt * 11);
+    cam.x += (desX - cam.x) * lag;
+    cam.y += (desY - cam.y) * Math.min(1, dt * 8);
+    cam.z += (desZ - cam.z) * lag;
+
+    cam.tx += (ax - cam.tx) * Math.min(1, dt * 12);
+    cam.ty += (ay - cam.ty) * Math.min(1, dt * 10);
+    cam.tz += (az - cam.tz) * Math.min(1, dt * 12);
+
+    cam.bank += (pt.bank * 0.55 - cam.bank) * Math.min(1, dt * 7);
+    if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 1.4);
+  }
+
+  // ============================================================
+  // 3D Camera Basis & Perspective Projection (Near-Plane Clipped!)
+  // ============================================================
+  const camBasis = {
+    x: 0, y: 0, z: 0,
+    fx: 0, fy: 0, fz: 1,
+    rx: 1, ry: 0, rz: 0,
+    ux: 0, uy: 1, uz: 0,
+    focal: 600
+  };
+
+  function buildCameraBasis() {
+    let shX = 0, shY = 0;
+    if (cam.shake > 0) {
+      shX = (Math.random() - 0.5) * cam.shake * 1.6;
+      shY = (Math.random() - 0.5) * cam.shake * 1.6;
+    }
+    camBasis.x = cam.x + shX;
+    camBasis.y = cam.y + shY;
+    camBasis.z = cam.z;
+
+    let fx = cam.tx - camBasis.x;
+    let fy = cam.ty - camBasis.y;
+    let fz = cam.tz - camBasis.z;
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    fx /= fl; fy /= fl; fz /= fl;
+
+    // Right = cross(worldUp(0,1,0), forward)
+    let rx = fz, ry = 0, rz = -fx;
+    const rl = Math.hypot(rx, rz) || 1;
+    rx /= rl; rz /= rl;
+
+    // Up = cross(forward, right)
+    let ux = fy * rz - fz * ry;
+    let uy = fz * rx - fx * rz;
+    let uz = fx * ry - fy * rx;
+    const ul = Math.hypot(ux, uy, uz) || 1;
+    ux /= ul; uy /= ul; uz /= ul;
+
+    // Apply subtle camera roll (banking feel!)
+    const cb = Math.cos(cam.bank), sb = Math.sin(cam.bank);
+    camBasis.fx = fx; camBasis.fy = fy; camBasis.fz = fz;
+    camBasis.rx = rx * cb + ux * sb;
+    camBasis.ry = ry * cb + uy * sb;
+    camBasis.rz = rz * cb + uz * sb;
+    camBasis.ux = ux * cb - rx * sb;
+    camBasis.uy = uy * cb - ry * sb;
+    camBasis.uz = uz * cb - rz * sb;
+
+    camBasis.focal = (W * 0.5) / Math.tan((cam.fov * Math.PI) / 360);
+  }
+
+  function toCamSpace(wx, wy, wz) {
+    const dx = wx - camBasis.x;
+    const dy = wy - camBasis.y;
+    const dz = wz - camBasis.z;
+    return {
+      cx: dx * camBasis.rx + dy * camBasis.ry + dz * camBasis.rz,
+      cy: dx * camBasis.ux + dy * camBasis.uy + dz * camBasis.uz,
+      cz: dx * camBasis.fx + dy * camBasis.fy + dz * camBasis.fz
+    };
+  }
+
+  function projCamPt(p) {
+    const inv = camBasis.focal / p.cz;
+    return {
+      x: W * 0.5 + p.cx * inv,
+      y: H * 0.5 - p.cy * inv,
+      z: p.cz
+    };
+  }
+
+  const Z_NEAR = 1.4;
+
+  function drawLine3D(x1, y1, z1, x2, y2, z2, color, width = 1.5, alpha = 1) {
+    let a = toCamSpace(x1, y1, z1);
+    let b = toCamSpace(x2, y2, z2);
+    if (a.cz < Z_NEAR && b.cz < Z_NEAR) return;
+    if (a.cz < Z_NEAR) {
+      const t = (Z_NEAR - a.cz) / (b.cz - a.cz);
+      a = { cx: a.cx + (b.cx - a.cx) * t, cy: a.cy + (b.cy - a.cy) * t, cz: Z_NEAR };
+    } else if (b.cz < Z_NEAR) {
+      const t = (Z_NEAR - b.cz) / (a.cz - b.cz);
+      b = { cx: b.cx + (a.cx - b.cx) * t, cy: b.cy + (a.cy - b.cy) * t, cz: Z_NEAR };
+    }
+    const pa = projCamPt(a);
+    const pb = projCamPt(b);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+    ctx.stroke();
+  }
+
+  function drawQuad3D(ptsWorld, fillStyle, strokeStyle, strokeW = 1.4, alpha = 1) {
+    // Transform & clip polygon against z >= Z_NEAR (Sutherland-Hodgman)
+    const camPts = ptsWorld.map((p) => toCamSpace(p[0], p[1], p[2]));
+    const clipped = [];
+    for (let i = 0; i < camPts.length; i++) {
+      const cur = camPts[i];
+      const nxt = camPts[(i + 1) % camPts.length];
+      const curIn = cur.cz >= Z_NEAR;
+      const nxtIn = nxt.cz >= Z_NEAR;
+      if (curIn) clipped.push(cur);
+      if (curIn !== nxtIn) {
+        const t = (Z_NEAR - cur.cz) / (nxt.cz - cur.cz);
+        clipped.push({
+          cx: cur.cx + (nxt.cx - cur.cx) * t,
+          cy: cur.cy + (nxt.cy - cur.cy) * t,
+          cz: Z_NEAR
+        });
+      }
+    }
+    if (clipped.length < 3) return;
+
+    ctx.beginPath();
+    for (let i = 0; i < clipped.length; i++) {
+      const sp = projCamPt(clipped[i]);
+      if (i === 0) ctx.moveTo(sp.x, sp.y);
+      else ctx.lineTo(sp.x, sp.y);
+    }
+    ctx.closePath();
+
+    if (fillStyle) {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+    }
+    if (strokeStyle && strokeW > 0) {
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = strokeW;
+      ctx.stroke();
+    }
+  }
+
+  // ============================================================
+  // Draw Wireframe Neon Anti-Gravity Glider (Player or Ghost!)
+  // ============================================================
+  function drawWireframeGlider(wx, wy, wz, node, yawOff, pitchOff, rollOff, isGhost, steerVis, boosting, braking) {
+    const th = track.def.theme;
+
+    // 1. Yaw rotation around track up
+    const cy = Math.cos(yawOff), sy = Math.sin(yawOff);
+    const fx0 = node.fx * cy + node.rx * sy;
+    const fy0 = node.fy * cy + node.ry * sy;
+    const fz0 = node.fz * cy + node.rz * sy;
+    const rx0 = node.rx * cy - node.fx * sy;
+    const ry0 = node.ry * cy - node.fy * sy;
+    const rz0 = node.rz * cy - node.fz * sy;
+
+    // 2. Pitch rotation around local right
+    const dp = pitchOff - node.pitch;
+    const cp = Math.cos(dp), sp = Math.sin(dp);
+    const fx = fx0 * cp + node.ux * sp;
+    const fy = fy0 * cp + node.uy * sp;
+    const fz = fz0 * cp + node.uz * sp;
+    const ux0 = node.ux * cp - fx0 * sp;
+    const uy0 = node.uy * cp - fy0 * sp;
+    const uz0 = node.uz * cp - fz0 * sp;
+
+    // Ground-projected helper (unrolled, right on deck surface for AG shadow/halo!)
+    const G = (lx, ly, lz) => [
+      wx + rx0 * lx + ux0 * ly + fx * lz,
+      wy + ry0 * lx + uy0 * ly + fy * lz,
+      wz + rz0 * lx + uz0 * ly + fz * lz
+    ];
+
+    // 3. Anti-Gravity Roll/Bank rotation around forward axis
+    const cr = Math.cos(rollOff), sr = Math.sin(rollOff);
+    const rx = rx0 * cr + ux0 * sr;
+    const ry = ry0 * cr + uy0 * sr;
+    const rz = rz0 * cr + uz0 * sr;
+    const ux = ux0 * cr - rx0 * sr;
+    const uy = uy0 * cr - ry0 * sr;
+    const uz = uz0 * cr - rz0 * sr;
+
+    // Hover cushion levitation bob above road deck
+    const hoverH = 0.85 + Math.sin(globalT * 6.5 + (isGhost ? 2.1 : 0)) * 0.13;
+    const P = (lx, ly, lz) => [
+      wx + rx * lx + ux * (ly + hoverH) + fx * lz,
+      wy + ry * lx + uy * (ly + hoverH) + fy * lz,
+      wz + rz * lx + uz * (ly + hoverH) + fz * lz
+    ];
+
+    const alpha = isGhost ? (0.46 + 0.14 * Math.sin(globalT * 9)) : 1.0;
+    const fill = isGhost ? 'rgba(255, 225, 77, 0.08)' : 'rgba(5, 11, 24, 0.93)';
+    const glassFill = isGhost ? 'rgba(255, 225, 77, 0.14)' : th.glow;
+    const edge = isGhost ? th.ghost : '#ffffff';
+    const glowEdge = isGhost ? th.ghost : th.accent;
+    const brightEdge = isGhost ? th.ghost : th.bright;
+
+    // Anti-gravity repulsor halo projected directly on the deck underneath!
+    if (!isGhost && !car.airborne) {
+      const pulse = 0.72 + 0.28 * Math.sin(globalT * 14);
+      const hRing = [
+        G(0, 0.08, 3.2), G(1.85, 0.08, -0.5), G(1.4, 0.08, -2.5),
+        G(-1.4, 0.08, -2.5), G(-1.85, 0.08, -0.5)
+      ];
+      drawQuad3D(hRing, th.glow, th.accent, 1.3, 0.26 * pulse);
+      // Center AG emitter diamond
+      drawQuad3D([G(0, 0.1, 1.5), G(0.95, 0.1, -0.4), G(0, 0.1, -1.9), G(-0.95, 0.1, -0.4)],
+        null, th.bright, 1.4, 0.45 * pulse);
+    }
+
+    // === Twin-Prong Forward AG-Glider Geometry ===
+    const prongL  = P(-0.84, 0.28,  4.25);  // Razor-sharp left bow prong
+    const prongR  = P( 0.84, 0.28,  4.25);  // Razor-sharp right bow prong
+    const notch   = P( 0.00, 0.36,  2.05);  // Recessed twin-prong intake notch
+    const pInL    = P(-0.46, 0.34,  2.35);
+    const pInR    = P( 0.46, 0.34,  2.35);
+    const shL     = P(-1.38, 0.44,  1.25);  // Forward fuselage shoulders
+    const shR     = P( 1.38, 0.44,  1.25);
+    const keelL   = P(-0.78, -0.02, 1.65);  // Underside sculpted keels
+    const keelR   = P( 0.78, -0.02, 1.65);
+
+    // Cockpit canopy & dorsal spine
+    const canF    = P( 0.00, 0.78,  1.55);
+    const canTop  = P( 0.00, 1.24, -0.18);
+    const canL    = P(-0.68, 0.82, -0.22);
+    const canR    = P( 0.68, 0.82, -0.22);
+    const spineB  = P( 0.00, 0.96, -2.52);
+
+    // Rear fuselage & thruster cowling
+    const engL    = P(-1.12, 0.74, -2.58);
+    const engR    = P( 1.12, 0.74, -2.58);
+    const belL    = P(-0.96, 0.10, -2.48);
+    const belR    = P( 0.96, 0.10, -2.48);
+
+    // Swept delta wings + aggressive upturned vertical winglets
+    const wlL     = P(-2.32, 0.38, -0.78);
+    const wlR     = P( 2.32, 0.38, -0.78);
+    const wtL     = P(-2.82, 0.46, -2.35);
+    const wtR     = P( 2.82, 0.46, -2.35);
+    const finL    = P(-3.04, 1.28, -2.74);
+    const finR    = P( 3.04, 1.28, -2.74);
+
+    // 1. Underside hull & twin bow prongs
+    drawQuad3D([prongL, pInL, shL, keelL], fill, glowEdge, 1.6, alpha);
+    drawQuad3D([prongR, pInR, shR, keelR], fill, glowEdge, 1.6, alpha);
+    drawQuad3D([prongL, shL, canL, pInL], fill, edge, 1.7, alpha);
+    drawQuad3D([prongR, shR, canR, pInR], fill, edge, 1.7, alpha);
+
+    // Glowing intake channel between twin prongs
+    drawQuad3D([pInL, notch, pInR, canF], fill, brightEdge, 1.4, alpha);
+
+    // 2. Swept Delta Wings + Upturned Wingtip Fins
+    drawQuad3D([shL, wlL, wtL, engL], fill, glowEdge, 1.7, alpha);
+    drawQuad3D([shR, wlR, wtR, engR], fill, glowEdge, 1.7, alpha);
+    // Wingtip vertical fins (winglets)
+    drawQuad3D([wlL, wtL, finL], fill, edge, 1.7, alpha);
+    drawQuad3D([wlR, wtR, finR], fill, edge, 1.7, alpha);
+
+    // Wing accent leading-edge glow lines
+    drawLine3D(...prongL, ...shL, edge, 2.0, alpha);
+    drawLine3D(...prongR, ...shR, edge, 2.0, alpha);
+    drawLine3D(...shL, ...wlL, brightEdge, 1.9, alpha);
+    drawLine3D(...shR, ...wlR, brightEdge, 1.9, alpha);
+    drawLine3D(...wtL, ...finL, edge, 2.0, alpha);
+    drawLine3D(...wtR, ...finR, edge, 2.0, alpha);
+
+    // 3. Sculpted Glass Cockpit Canopy
+    drawQuad3D([canF, canL, canTop], glassFill, edge, 1.6, isGhost ? alpha : 0.72);
+    drawQuad3D([canF, canR, canTop], glassFill, edge, 1.6, isGhost ? alpha : 0.72);
+    drawQuad3D([canTop, canL, engL, spineB], fill, glowEdge, 1.6, alpha);
+    drawQuad3D([canTop, canR, engR, spineB], fill, glowEdge, 1.6, alpha);
+    drawLine3D(...canF, ...canTop, edge, 2.0, alpha);
+    drawLine3D(...canTop, ...spineB, edge, 1.8, alpha);
+
+    // Central dorsal micro-stabilizer fin
+    drawQuad3D([canTop, P(0, 1.42, -2.42), spineB], fill, brightEdge, 1.5, alpha);
+
+    // 4. Rear Engine Cowling & Airbrake Flaps (pop up & glow red on drift/brake!)
+    drawQuad3D([engL, engR, belR, belL], fill, edge, 1.8, alpha);
+    const abLift = braking ? 0.55 : 0.08;
+    const abCol = isGhost ? th.ghost : (braking ? '#ff2a46' : glowEdge);
+    drawQuad3D([P(-1.18, 0.72, -2.25), P(-2.22, 0.56, -2.35), P(-2.28, 0.56 + abLift, -2.72), P(-1.20, 0.72 + abLift, -2.65)],
+      braking ? 'rgba(255, 42, 70, 0.55)' : fill, abCol, braking ? 2.2 : 1.4, alpha);
+    drawQuad3D([P( 1.18, 0.72, -2.25), P( 2.22, 0.56, -2.35), P( 2.28, 0.56 + abLift, -2.72), P( 1.20, 0.72 + abLift, -2.65)],
+      braking ? 'rgba(255, 42, 70, 0.55)' : fill, abCol, braking ? 2.2 : 1.4, alpha);
+
+    // 5. Twin Rear Plasma Thruster Nozzles + Layered Afterburner Cones!
+    const jetCol = isGhost ? th.ghost : (boosting > 0 ? th.boost : th.accent);
+    const jetCore = isGhost ? th.ghost : '#ffffff';
+    const thrustAmt = isGhost ? 0.55 : (boosting > 0 ? 1.55 : Math.max(0.18, car.speed / diffCfg.maxSpeed));
+    const flameLen = (1.1 + thrustAmt * 2.9) * (0.86 + Math.random() * 0.28);
+
+    for (const sx of [-0.56, 0.56]) {
+      // Hex/Diamond wireframe thruster nozzle ring
+      const nT = P(sx,        0.64, -2.62);
+      const nB = P(sx,        0.22, -2.62);
+      const nL = P(sx - 0.34, 0.43, -2.62);
+      const nR = P(sx + 0.34, 0.43, -2.62);
+      drawQuad3D([nT, nR, nB, nL], jetCol, jetCore, 1.7, isGhost ? alpha * 0.8 : 0.92);
+
+      // Outer plasma plume cone + bright white inner core lance
+      if (!isGhost || thrustAmt > 0.2) {
+        const tipOuter = P(sx, 0.43, -2.62 - flameLen);
+        const tipInner = P(sx, 0.43, -2.62 - flameLen * 0.62);
+        drawQuad3D([nL, nR, tipOuter], jetCol, brightEdge, 1.1, isGhost ? alpha * 0.5 : 0.62);
+        drawQuad3D([nT, nB, tipOuter], jetCol, null, 0, isGhost ? alpha * 0.4 : 0.52);
+        drawQuad3D([P(sx - 0.16, 0.43, -2.64), P(sx + 0.16, 0.43, -2.64), tipInner], jetCore, null, 0, isGhost ? alpha * 0.6 : 0.92);
+      }
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
+  // ============================================================
+  // Render Full 3D Neon Wireframe Scene (60 FPS, Zero shadowBlur)
+  // ============================================================
+  function renderScene() {
+    const th = track.def.theme;
+    buildCameraBasis();
+
+    // 1. Deep Neon Horizon Sky Gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, th.bgTop);
+    sky.addColorStop(0.55, th.bgBot);
+    sky.addColorStop(1, '#02040a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Horizon glow line + wireframe mountain silhouette (rotates with camera yaw!)
+    const camYaw = Math.atan2(camBasis.fx, camBasis.fz);
+    const horizonY = H * 0.5 + camBasis.fy * camBasis.focal * 0.78;
+
+    // Subtle synthwave horizon band
+    const hGlow = ctx.createLinearGradient(0, horizonY - 55, 0, horizonY + 55);
+    hGlow.addColorStop(0, 'rgba(0,0,0,0)');
+    hGlow.addColorStop(0.5, th.glow);
+    hGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.26;
+    ctx.fillStyle = hGlow;
+    ctx.fillRect(0, horizonY - 55, W, 110);
+
+    // Wireframe distant peaks along horizon
+    ctx.globalAlpha = 0.34;
+    ctx.strokeStyle = th.accent;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    const peakCount = 26;
+    for (let i = 0; i <= peakCount; i++) {
+      const sx = (i / peakCount) * W;
+      const worldAng = camYaw + ((i / peakCount) - 0.5) * 1.8;
+      const h1 = Math.abs(Math.sin(worldAng * 4.3)) * 38 + Math.abs(Math.sin(worldAng * 9.7 + 1.4)) * 22;
+      const py = horizonY - h1;
+      if (i === 0) ctx.moveTo(sx, py);
+      else ctx.lineTo(sx, py);
+    }
+    ctx.stroke();
+
+    // 2. Infinite Cyber-Grid Floor far below track (y = 0)
+    const gridSpan = 260;
+    const gridStep = 32;
+    const gx0 = Math.floor(camBasis.x / gridStep) * gridStep;
+    const gz0 = Math.floor(camBasis.z / gridStep) * gridStep;
+    for (let gx = gx0 - gridSpan; gx <= gx0 + gridSpan; gx += gridStep) {
+      drawLine3D(gx, 0, gz0 - gridSpan, gx, 0, gz0 + gridSpan, th.grid, 1.0, 0.55);
+    }
+    for (let gz = gz0 - gridSpan; gz <= gz0 + gridSpan; gz += gridStep) {
+      drawLine3D(gx0 - gridSpan, 0, gz, gx0 + gridSpan, 0, gz, th.grid, 1.0, 0.55);
+    }
+
+    // 3. Draw 3D Wireframe Track Segments Back-to-Front!
+    const curNodeIdx = Math.max(0, Math.min(track.nodes.length - 1, Math.floor(track.startIdx + car.s / SEG_LEN)));
+    const drawAhead = 92;
+    const drawBehind = 10;
+    const iStart = Math.max(0, curNodeIdx - drawBehind);
+    const iEnd = Math.min(track.nodes.length - 2, curNodeIdx + drawAhead);
+
+    for (let i = iEnd; i >= iStart; i--) {
+      const a = track.nodes[i];
+      const b = track.nodes[i + 1];
+      const distIdx = i - curNodeIdx;
+      const fog = distIdx > 48 ? Math.max(0.08, 1 - (distIdx - 48) / (drawAhead - 48)) : 1.0;
+
+      // Support wireframe pillars down to floor y=0 every 10 segments
+      if (!a.gap && i % 10 === 0) {
+        const pL = [a.x - a.rx * (a.halfW * 0.85), a.y - a.ry * (a.halfW * 0.85), a.z - a.rz * (a.halfW * 0.85)];
+        const pR = [a.x + a.rx * (a.halfW * 0.85), a.y + a.ry * (a.halfW * 0.85), a.z + a.rz * (a.halfW * 0.85)];
+        drawLine3D(pL[0], pL[1], pL[2], pL[0], 0, pL[2], th.accent, 1.1, 0.26 * fog);
+        drawLine3D(pR[0], pR[1], pR[2], pR[0], 0, pR[2], th.accent, 1.1, 0.26 * fog);
+        // Cross truss brace
+        drawLine3D(pL[0], pL[1] * 0.5, pL[2], pR[0], pR[1], pR[2], th.accent, 0.9, 0.16 * fog);
+      }
+
+      if (a.gap) {
+        // Subtle floating neon jump-guide chevrons over gaps!
+        if (i % 3 === 0) {
+          const gL = [a.x - a.rx * 3.5, a.y - 1.5, a.z - a.rz * 3.5];
+          const gR = [a.x + a.rx * 3.5, a.y - 1.5, a.z + a.rz * 3.5];
+          const gT = [a.x + a.fx * 3.2, a.y - 1.5, a.z + a.fz * 3.2];
+          drawLine3D(...gL, ...gT, th.boost, 1.2, 0.35 * fog);
+          drawLine3D(...gR, ...gT, th.boost, 1.2, 0.35 * fog);
+        }
+        continue;
+      }
+
+      const aL = [a.x - a.rx * a.halfW, a.y - a.ry * a.halfW, a.z - a.rz * a.halfW];
+      const aR = [a.x + a.rx * a.halfW, a.y + a.ry * a.halfW, a.z + a.rz * a.halfW];
+      const bL = [b.x - b.rx * b.halfW, b.y - b.ry * b.halfW, b.z - b.rz * b.halfW];
+      const bR = [b.x + b.rx * b.halfW, b.y + b.ry * b.halfW, b.z + b.rz * b.halfW];
+
+      // Dark translucent road deck + crisp neon wireframe rib
+      const deckFill = a.boost
+        ? 'rgba(0, 56, 62, 0.84)'
+        : (i % 2 === 0 ? 'rgba(5, 11, 24, 0.88)' : 'rgba(8, 16, 34, 0.88)');
+      const ribCol = a.boost ? th.boost : th.accent;
+      drawQuad3D([aL, aR, bR, bL], deckFill, ribCol, 1.15, fog);
+
+      // Road outer neon rails
+      const railW = a.wall ? 2.1 : 1.5;
+      const railCol = a.wall ? th.rail : '#ffe14d';
+      drawLine3D(...aL, ...bL, railCol, railW, fog);
+      drawLine3D(...aR, ...bR, railCol, railW, fog);
+
+      // Elevated wireframe guardrail ribbon when wall === true
+      if (a.wall && b.wall) {
+        const railH = 2.05;
+        const aLT = [aL[0] + a.ux * railH, aL[1] + a.uy * railH, aL[2] + a.uz * railH];
+        const bLT = [bL[0] + b.ux * railH, bL[1] + b.uy * railH, bL[2] + b.uz * railH];
+        const aRT = [aR[0] + a.ux * railH, aR[1] + a.uy * railH, aR[2] + a.uz * railH];
+        const bRT = [bR[0] + b.ux * railH, bR[1] + b.uy * railH, bR[2] + b.uz * railH];
+        drawLine3D(...aLT, ...bLT, th.bright, 1.35, 0.78 * fog);
+        drawLine3D(...aRT, ...bRT, th.bright, 1.35, 0.78 * fog);
+        if (i % 2 === 0) {
+          drawLine3D(...aL, ...aLT, th.accent, 1.0, 0.55 * fog);
+          drawLine3D(...aR, ...aRT, th.accent, 1.0, 0.55 * fog);
+        }
+      }
+
+      // Center guide dashes & lane wireframe lines
+      if (i % 2 === 0 && !a.boost) {
+        drawLine3D(a.x, a.y + 0.08, a.z, b.x, b.y + 0.08, b.z, th.bright, 1.25, 0.45 * fog);
+      }
+
+      // Animated Glowing Boost Chevrons (>>>)
+      if (a.boost) {
+        const pulse = 0.55 + 0.45 * Math.sin(globalT * 14 - i * 0.9);
+        const wC = a.halfW * 0.52;
+        const cL = [a.x - a.rx * wC, a.y - a.ry * wC + 0.14, a.z - a.rz * wC];
+        const cR = [a.x + a.rx * wC, a.y + a.ry * wC + 0.14, a.z + a.rz * wC];
+        const cTip = [b.x, b.y + 0.14, b.z];
+        drawLine3D(...cL, ...cTip, th.boost, 2.6, pulse * fog);
+        drawLine3D(...cR, ...cTip, th.boost, 2.6, pulse * fog);
+      }
+
+      // Start / Checkpoint / Finish Giant Wireframe Neon Arches!
+      if (a.isStart || a.cp > 0) {
+        const archH = a.isFinish ? 14.5 : 12.0;
+        const archCol = a.isFinish ? '#ffe14d' : (a.isStart ? '#4fffe2' : th.bright);
+        const topL = [aL[0] + a.ux * archH, aL[1] + a.uy * archH, aL[2] + a.uz * archH];
+        const topR = [aR[0] + a.ux * archH, aR[1] + a.uy * archH, aR[2] + a.uz * archH];
+        const topL2 = [topL[0] + a.fx * 2.2, topL[1] + a.fy * 2.2, topL[2] + a.fz * 2.2];
+        const topR2 = [topR[0] + a.fx * 2.2, topR[1] + a.fy * 2.2, topR[2] + a.fz * 2.2];
+
+        // Vertical pylons + top wireframe truss box
+        drawLine3D(...aL, ...topL, archCol, 2.8, fog);
+        drawLine3D(...aR, ...topR, archCol, 2.8, fog);
+        drawLine3D(...topL, ...topR, '#ffffff', 2.8, fog);
+        drawLine3D(...topL2, ...topR2, archCol, 1.8, 0.85 * fog);
+        drawLine3D(...topL, ...topL2, archCol, 1.6, 0.85 * fog);
+        drawLine3D(...topR, ...topR2, archCol, 1.6, 0.85 * fog);
+
+        // Live crackling SPARKADE lightning arc across the arch!
+        const steps = 6;
+        let px0 = topL[0], py0 = topL[1] - 1.4, pz0 = topL[2];
+        for (let k = 1; k <= steps; k++) {
+          const frac = k / steps;
+          const j = k < steps ? (Math.sin(globalT * 28 + k * 7.3 + i) * 1.1) : 0;
+          const px1 = topL[0] + (topR[0] - topL[0]) * frac + a.ux * j;
+          const py1 = topL[1] + (topR[1] - topL[1]) * frac - 1.4 + a.uy * j;
+          const pz1 = topL[2] + (topR[2] - topL[2]) * frac + a.uz * j;
+          drawLine3D(px0, py0, pz0, px1, py1, pz1, archCol, 1.8, 0.85 * fog);
+          px0 = px1; py0 = py1; pz0 = pz1;
+        }
+
+        // Checkered neon finish strip on road deck
+        if (a.isFinish || a.isStart) {
+          drawLine3D(...aL, ...aR, archCol, 3.2, fog);
+        }
+      }
+    }
+
+    // 4. Draw Glowing Tire Drift / Boost Trails
+    for (let i = 1; i < trails.length; i++) {
+      const t0 = trails[i - 1], t1 = trails[i];
+      if (Math.hypot(t1.lx - t0.lx, t1.lz - t0.lz) > 12) continue;
+      const a = (t1.life / t1.maxLife) * 0.72;
+      drawLine3D(t0.lx, t0.ly, t0.lz, t1.lx, t1.ly, t1.lz, t1.color, 2.0, a);
+      drawLine3D(t0.rx, t0.ry, t0.rz, t1.rx, t1.ry, t1.rz, t1.color, 2.0, a);
+    }
+
+    // 5. Draw Translucent Wireframe GHOST GLIDER (Personal Best Replay!)
+    let ghostState = null;
+    if (state === 'racing' || state === 'countdown') {
+      ghostState = sampleGhost(state === 'racing' ? raceTime : 0);
+      if (ghostState) {
+        const gp = sampleTrack(track, ghostState.s);
+        const gwx = gp.x + gp.rx * ghostState.lat;
+        const gwz = gp.z + gp.rz * ghostState.lat;
+        drawWireframeGlider(gwx, ghostState.y, gwz, gp, ghostState.yawOff, gp.pitch, -ghostState.yawOff * 1.1, true, 0, 0, false);
+      }
+    }
+
+    // 6. Draw Player Wireframe Neon Anti-Gravity Glider
+    const cp = sampleTrack(track, car.s);
+    const pwx = cp.x + cp.rx * car.lat;
+    const pwz = cp.z + cp.rz * car.lat;
+    drawWireframeGlider(pwx, car.y, pwz, cp, car.yawOff, car.pitchVis, car.rollVis, false, car.steerVis, car.boosting, car.drifting || input.brake);
+
+    // 7. Draw 3D Electric Sparks
+    for (let i = 0; i < sparks.length; i++) {
+      const sp = sparks[i];
+      const a = sp.life / sp.maxLife;
+      drawLine3D(sp.x, sp.y, sp.z, sp.x - sp.vx * 0.04, sp.y - sp.vy * 0.04, sp.z - sp.vz * 0.04, sp.color, 2.2, a);
+    }
+
+    // 8. High-Speed Peripheral Warp Lines on Turbo Boost
+    if (car.boosting > 0 || car.speed > diffCfg.maxSpeed * 0.94) {
+      const intensity = car.boosting > 0 ? 0.55 : ((car.speed / diffCfg.maxSpeed - 0.94) / 0.06) * 0.25;
+      ctx.save();
+      ctx.strokeStyle = car.boosting > 0 ? th.boost : th.bright;
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 14; k++) {
+        const ang = (k / 14) * Math.PI * 2 + Math.sin(globalT * 2 + k) * 0.08;
+        const r0 = Math.min(W, H) * (0.34 + ((globalT * 2.4 + k * 0.37) % 0.26));
+        const r1 = r0 + 55 + (car.boosting > 0 ? 50 : 0);
+        ctx.globalAlpha = intensity * (0.4 + 0.6 * ((k * 37) % 10) / 10);
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 + Math.cos(ang) * r0, H * 0.5 + Math.sin(ang) * r0);
+        ctx.lineTo(W * 0.5 + Math.cos(ang) * r1, H * 0.5 + Math.sin(ang) * r1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.globalAlpha = 1;
+
+    // 9. Render 2D Wireframe Minimap
+    renderMinimap(ghostState);
+  }
+
+  function renderMinimap(ghostState) {
+    const mw = miniCanvas.width, mh = miniCanvas.height;
+    mctx.clearRect(0, 0, mw, mh);
+
+    const b = track.bounds;
+    const spanX = Math.max(40, b.maxX - b.minX);
+    const spanZ = Math.max(40, b.maxZ - b.minZ);
+    const pad = 16;
+    const scale = Math.min((mw - pad * 2) / spanX, (mh - pad * 2) / spanZ);
+    const offX = (mw - spanX * scale) * 0.5 - b.minX * scale;
+    const offZ = (mh - spanZ * scale) * 0.5 - b.minZ * scale;
+    const mx = (wx) => wx * scale + offX;
+    const mz = (wz) => mh - (wz * scale + offZ);
+
+    const th = track.def.theme;
+
+    // Track spline outline
+    mctx.strokeStyle = th.accent;
+    mctx.lineWidth = 2.4;
+    mctx.beginPath();
+    let penDown = false;
+    for (let i = track.startIdx; i < track.nodes.length - 10; i += 2) {
+      const n = track.nodes[i];
+      if (n.gap) { penDown = false; continue; }
+      const x = mx(n.x), y = mz(n.z);
+      if (!penDown) { mctx.moveTo(x, y); penDown = true; }
+      else mctx.lineTo(x, y);
+    }
+    mctx.stroke();
+
+    // Checkpoints & finish
+    for (const cp of track.checkpoints) {
+      const n = track.nodes[cp.nodeIdx];
+      mctx.fillStyle = cp.isFinish ? '#ffe14d' : th.bright;
+      mctx.beginPath();
+      mctx.arc(mx(n.x), mz(n.z), cp.isFinish ? 4.2 : 2.6, 0, Math.PI * 2);
+      mctx.fill();
+    }
+
+    // Ghost dot
+    if (ghostState) {
+      const gn = sampleTrack(track, ghostState.s);
+      mctx.fillStyle = th.ghost;
+      mctx.globalAlpha = 0.8;
+      mctx.beginPath();
+      mctx.arc(mx(gn.x), mz(gn.z), 3.6, 0, Math.PI * 2);
+      mctx.fill();
+      mctx.globalAlpha = 1;
+    }
+
+    // Player dot
+    const pn = sampleTrack(track, car.s);
+    mctx.fillStyle = '#ffffff';
+    mctx.beginPath();
+    mctx.arc(mx(pn.x), mz(pn.z), 4.4, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.strokeStyle = th.accent;
+    mctx.lineWidth = 1.6;
+    mctx.stroke();
+  }
+
+  // ============================================================
+  // Input Handlers (Keyboard + Touch + Buttons)
+  // ============================================================
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      input.gas = true;
+      if (state === 'menu') {
+        const idx = (DIFF_KEYS.indexOf(currentDiffKey) - 1 + DIFF_KEYS.length) % DIFF_KEYS.length;
+        selectDifficulty(DIFF_KEYS[idx]);
+      }
+      e.preventDefault();
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      input.brake = true;
+      if (state === 'menu') {
+        const idx = (DIFF_KEYS.indexOf(currentDiffKey) + 1) % DIFF_KEYS.length;
+        selectDifficulty(DIFF_KEYS[idx]);
+      }
+      e.preventDefault();
+    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      input.left = true;
+      if (state === 'menu') selectTrack(trackIdx - 1);
+      e.preventDefault();
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      input.right = true;
+      if (state === 'menu') selectTrack(trackIdx + 1);
+      e.preventDefault();
+    } else if (e.code === 'KeyR') {
+      if (state === 'racing' || state === 'countdown' || state === 'finish') {
+        e.preventDefault();
+        startRace(true);
+      }
+    } else if (e.code === 'Backspace' || e.code === 'KeyC') {
+      if (state === 'racing') {
+        e.preventDefault();
+        respawnAtCheckpoint();
+      }
+    } else if (e.code === 'Space' || e.code === 'Enter') {
+      if (state === 'menu') { e.preventDefault(); startRace(false); }
+      else if (state === 'finish') { e.preventDefault(); startRace(true); }
+    } else if (e.code === 'Escape') {
+      if (state !== 'menu') { e.preventDefault(); openMenu(); }
+    } else if (e.code === 'KeyM') {
+      const m = sound.toggleMute();
+      btnMute.querySelector('span').textContent = m ? 'SFX OFF' : 'SFX ON';
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') input.gas = false;
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') input.brake = false;
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+  });
+
+  window.addEventListener('blur', () => {
+    input.gas = input.brake = input.left = input.right = false;
+  });
+
+  function bindTouch(el, key) {
+    const down = (e) => { e.preventDefault(); input[key] = true; el.classList.add('pressed'); };
+    const up = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('pressed'); };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+  }
+  bindTouch(document.getElementById('t-left'), 'left');
+  bindTouch(document.getElementById('t-right'), 'right');
+  bindTouch(document.getElementById('t-gas'), 'gas');
+  bindTouch(document.getElementById('t-brake'), 'brake');
+
+  document.querySelectorAll('.diff-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      sound.playBeep(480, 0.06, 0.06, 'triangle');
+      selectDifficulty(b.dataset.diff);
+    });
+  });
+
+  document.querySelectorAll('.track-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      sound.playBeep(560, 0.06, 0.06, 'triangle');
+      selectTrack(Number(b.dataset.track));
+    });
+  });
+
+  btnStart.addEventListener('click', () => startRace(false));
+  btnRetry.addEventListener('click', () => startRace(true));
+  btnNext.addEventListener('click', () => {
+    if (trackIdx < 2) {
+      selectTrack(trackIdx + 1);
+    } else {
+      const nextDiff = DIFF_KEYS[(DIFF_KEYS.indexOf(currentDiffKey) + 1) % DIFF_KEYS.length];
+      selectDifficulty(nextDiff);
+    }
+    startRace(false);
+  });
+  btnMenu.addEventListener('click', openMenu);
+  btnRestart.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    btnRestart.blur();
+    if (state !== 'menu') startRace(true);
+  });
+  btnCp.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    btnCp.blur();
+    respawnAtCheckpoint();
+  });
+  btnMute.addEventListener('click', () => {
+    btnMute.blur();
+    const m = sound.toggleMute();
+    btnMute.querySelector('span').textContent = m ? 'SFX OFF' : 'SFX ON';
+  });
+
+  // ============================================================
+  // Resize & Main 60 FPS Loop
+  // ============================================================
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  selectDifficulty('normal');
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    updatePhysics(dt);
+    renderScene();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+<script src="../sparkade-scores.js"></script>
+</body>
+</html>

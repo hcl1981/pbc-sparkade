@@ -1,4 +1,4 @@
-# SPARKADE -- sixteen arcade games in the look of sparkade.de, for the PicoBoy Color Plus
+# SPARKADE -- nineteen arcade games in the look of sparkade.de, for the PicoBoy Color Plus
 #
 #   ./build.sh        builds dist/sparkade.uf2
 cmake_minimum_required(VERSION 3.13)
@@ -37,7 +37,16 @@ target_link_libraries(sparkade
 )
 # no serial console: UART0's default pins are the joystick's CENTER and RIGHT
 pico_enable_stdio_uart(sparkade 0)
-pico_enable_stdio_usb(sparkade 0)
+# USB only as a way in for a new firmware: a serial port that sends the board to
+# BOOTSEL when it is opened at 1200 baud (PBC+ Autoflash does that), and picotool's
+# reset interface. Nothing is printed.
+pico_enable_stdio_usb(sparkade 1)
+target_compile_definitions(sparkade PRIVATE
+    PICO_STDIO_USB_ENABLE_RESET_VIA_BAUD_RATE=1
+    PICO_STDIO_USB_ENABLE_RESET_VIA_VENDOR_INTERFACE=1
+    PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS=0
+    USBD_PRODUCT="PBC+ SPARKADE"
+)
 # panic and failed assertions end on the panel (src/pbc/main.c)
 target_link_options(sparkade PRIVATE -Wl,--wrap=panic -Wl,--wrap=hard_assertion_failure)
 pico_add_extra_outputs(sparkade)

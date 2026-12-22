@@ -3,7 +3,7 @@
  *   host SCRIPT
  *
  * The script is one string, read from left to right; a frame is 1/60 s:
- *   g3,1;      start game 3 (0 .. 15, in the launcher's order) in mode 1
+ *   g3,1;      start game 3 (0 .. 18, in the launcher's order) in mode 1
  *              (0 normal, 1 fast, 2 extreme), as if chosen in the launcher
  *   w30        wait 30 frames
  *   u d l r a b c     tap that button (4 frames down, 2 up); c = joystick pressed

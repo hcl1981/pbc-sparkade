@@ -460,10 +460,10 @@
 <div id="hud">
   <div class="hud-group">
     <div class="hud-box">
-      <div><div class="hud-label">GAMES</div><div class="hud-val" id="sum-count">16</div></div>
+      <div><div class="hud-label">GAMES</div><div class="hud-val" id="sum-count">21</div></div>
     </div>
     <div class="hud-box">
-      <div><div class="hud-label">PLAYED</div><div class="hud-val" id="sum-played">0 / 16</div></div>
+      <div><div class="hud-label">PLAYED</div><div class="hud-val" id="sum-played">0 / 21</div></div>
     </div>
   </div>
   <div class="hud-group">
@@ -481,7 +481,7 @@
 
   <main class="grid" id="game-grid"></main>
 
-  <footer>SPARKADE.DE · 16 HIGH-VOLTAGE ARCADE GAMES · LIVE SERVER HIGHSCORES</footer>
+  <footer>SPARKADE.DE · 21 HIGH-VOLTAGE ARCADE GAMES · LIVE SERVER HIGHSCORES</footer>
 </div>
 
 <script>
@@ -700,6 +700,61 @@
       cat: 'strategy',
       storageKey: 'volthex_bests_v1',
       formatBest: (v) => Math.floor(v) + ' WINS'
+    },
+    {
+      id: 'apexwire',
+      name: 'APEXWIRE',
+      sub: '3D AG RACER',
+      slug: 'apexwire',
+      url: './apexwire/',
+      genre: '3D RACER',
+      cat: 'reflex',
+      storageKey: 'apexwire_cup_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'cavex',
+      name: 'CAVEX',
+      sub: 'CAVERN THRUST LABYRINTH',
+      slug: 'cavex',
+      url: './cavex/',
+      genre: 'CAVE FLYER',
+      cat: 'action',
+      storageKey: 'cavex_bests_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'pulsedash',
+      name: 'PULSEDASH',
+      sub: 'RHYTHM PARCOURS JUMPER',
+      slug: 'pulsedash',
+      url: './pulsedash/',
+      genre: 'RHYTHM',
+      cat: 'reflex',
+      storageKey: 'pulsedash_bests_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'orbpop',
+      name: 'ORBPOP',
+      sub: 'NEON BANK-SHOT SHOOTER',
+      slug: 'orbpop',
+      url: './orbpop/',
+      genre: 'PUZZLE',
+      cat: 'classic',
+      storageKey: 'orbpop_bests_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
+    },
+    {
+      id: 'skyhop',
+      name: 'SKYHOP',
+      sub: 'VERTICAL PLATFORM HOPPER',
+      slug: 'skyhop',
+      url: './skyhop/',
+      genre: 'JUMP',
+      cat: 'reflex',
+      storageKey: 'skyhop_bests_v1',
+      formatBest: (v) => Math.floor(v).toLocaleString()
     }
   ];
 
@@ -2459,9 +2514,577 @@
         if (zap2 > 0.05) {
           const pSrc = hPos(1, 1), p0 = hPos(0, 1), p1 = hPos(0, 0), p2 = hPos(-1, 1);
           strokeBoltOn(c, buildBolt(pSrc.x, pSrc.y, p0.x, p0.y, 3.5 * jag, 4, tick + 15), '#ff8822', '#fff', 1.35, zap2);
-          strokeBoltOn(c, buildBolt(p0.x, p0.y, p1.x, p1.y, 4 * jag, 4, tick + 19), '#ff8822', '#fff', 1.35, zap2);
+          strokeBoltOn(c, buildBolt(p0.x, p0.y, p1.x, p1.y, 4 * jag, 4, tick + 19), col, '#fff', 1.35, zap2);
           strokeBoltOn(c, buildBolt(p0.x, p0.y, p2.x, p2.y, 4 * jag, 4, tick + 23), '#ff8822', '#fff', 1.35, zap2);
         }
+        break;
+      }
+      case 'apexwire': {
+        // Real APEXWIRE 3D wireframe AG-racer preview: curving banked neon track, boost chevrons, lightning checkpoint arches, ghost glider & banking twin-prong AG glider!
+        const horizY = H * 0.34;
+        const speedZ = tt * 7.8;
+        const curvePhase = tt * 0.95;
+
+        // Wireframe distant mountain silhouette along horizon
+        c.strokeStyle = col;
+        c.globalAlpha = 0.34;
+        c.lineWidth = 1;
+        c.beginPath();
+        for (let i = 0; i <= 18; i++) {
+          const px = (i / 18) * W;
+          const ang = i * 0.48 + Math.sin(curvePhase) * 0.8;
+          const py = horizY - (Math.abs(Math.sin(ang * 2.1)) * 18 + Math.abs(Math.cos(ang * 4.3)) * 10);
+          if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.stroke();
+
+        // Continuous smooth 3D track projection helper (zero wrap-around jitter!)
+        const trackAtZ = (z) => {
+          const sc = 1 / (z * 0.22 + 0.36);
+          const curveX = Math.sin(curvePhase + z * 0.14) * z * z * 0.34;
+          const hillY = Math.sin(tt * 1.25 + z * 0.18) * z * 0.52;
+          return {
+            sx: cx + curveX * sc,
+            sy: horizY + (56 - hillY) * sc,
+            halfW: 86 * sc,
+            sc,
+            z
+          };
+        };
+
+        // Project curving 3D track slices from far (k=22) to near (k=0)
+        const slices = [];
+        const N = 22;
+        const baseSeg = Math.floor(speedZ);
+        const fracZ = speedZ - baseSeg;
+        for (let k = 0; k <= N; k++) {
+          const z = Math.max(0.32, k - fracZ + 0.35);
+          const pt = trackAtZ(z);
+          pt.segId = baseSeg + k;
+          slices.push(pt);
+        }
+
+        // Draw track segments back-to-front
+        for (let k = N; k >= 1; k--) {
+          const far = slices[k];
+          const near = slices[k - 1];
+          const fog = Math.max(0.12, 1 - far.z / (N + 1.5));
+          const isBoost = (far.segId % 11) >= 6 && (far.segId % 11) <= 8;
+          const isCp = (far.segId % 14) === 0;
+
+          // Dark road quad + glowing neon cross-rib
+          c.globalAlpha = 0.9 * fog;
+          c.fillStyle = isBoost ? 'rgba(0, 62, 68, 0.88)' : (far.segId % 2 === 0 ? 'rgba(5, 11, 24, 0.9)' : 'rgba(9, 18, 36, 0.9)');
+          c.beginPath();
+          c.moveTo(far.sx - far.halfW, far.sy);
+          c.lineTo(far.sx + far.halfW, far.sy);
+          c.lineTo(near.sx + near.halfW, near.sy);
+          c.lineTo(near.sx - near.halfW, near.sy);
+          c.closePath();
+          c.fill();
+
+          c.strokeStyle = isBoost ? '#00ffd5' : col;
+          c.lineWidth = 1.0;
+          c.stroke();
+
+          // Outer glowing rails
+          c.strokeStyle = brt;
+          c.lineWidth = Math.max(1, near.sc * 1.4);
+          c.beginPath();
+          c.moveTo(far.sx - far.halfW, far.sy); c.lineTo(near.sx - near.halfW, near.sy);
+          c.moveTo(far.sx + far.halfW, far.sy); c.lineTo(near.sx + near.halfW, near.sy);
+          c.stroke();
+
+          // Boost chevrons
+          if (isBoost) {
+            const cw = near.halfW * 0.48;
+            c.strokeStyle = '#00ffd5';
+            c.lineWidth = Math.max(1.2, near.sc * 1.6);
+            c.beginPath();
+            c.moveTo(near.sx - cw, near.sy);
+            c.lineTo(far.sx, far.sy);
+            c.lineTo(near.sx + cw, near.sy);
+            c.stroke();
+          } else if (far.segId % 2 === 0) {
+            c.globalAlpha = 0.45 * fog;
+            c.strokeStyle = brt;
+            c.lineWidth = 1;
+            c.beginPath(); c.moveTo(far.sx, far.sy); c.lineTo(near.sx, near.sy); c.stroke();
+          }
+
+          // Wireframe Neon Checkpoint Arch + crackling lightning!
+          if (isCp && far.z > 0.7) {
+            const archH = far.halfW * 0.95;
+            const lx = far.sx - far.halfW, rx = far.sx + far.halfW;
+            const ty = far.sy - archH;
+            c.globalAlpha = fog;
+            c.strokeStyle = '#ffe14d';
+            c.lineWidth = Math.max(1.3, far.sc * 1.6);
+            c.beginPath();
+            c.moveTo(lx, far.sy); c.lineTo(lx, ty); c.lineTo(rx, ty); c.lineTo(rx, far.sy);
+            c.stroke();
+            strokeBoltOn(c, buildBolt(lx, ty + 3, rx, ty + 3, 2.2 * jag, 4, tick + far.segId), '#ffe14d', '#fff', 0.9, 0.85 * fog);
+          }
+        }
+
+        // Helper to draw our sleek Twin-Prong Neon Wireframe AG Glider
+        const drawMiniGlider = (gx, gy, sc, bank, isGhost, boosting) => {
+          c.save();
+          c.translate(gx, gy);
+          c.scale(sc, sc);
+          c.rotate(bank);
+          const a = isGhost ? 0.48 : 1.0;
+          const edgeC = isGhost ? '#ffe14d' : '#ffffff';
+          const glowC = isGhost ? '#ffe14d' : (boosting ? '#00ffd5' : col);
+
+          // Anti-grav repulsor glow halo underneath
+          if (!isGhost) {
+            c.globalAlpha = 0.35;
+            c.fillStyle = col;
+            c.beginPath(); c.ellipse(0, 12, 22, 5, 0, 0, TAU); c.fill();
+          }
+
+          // Twin thruster plasma flames
+          const fl = (boosting ? 17 : 10) + Math.sin(tt * 22) * 2.5;
+          c.globalAlpha = 0.85 * a;
+          for (const sx of [-7, 7]) {
+            c.fillStyle = glowC;
+            c.beginPath(); c.moveTo(sx - 3.5, 4); c.lineTo(sx + 3.5, 4); c.lineTo(sx, 4 + fl); c.closePath(); c.fill();
+            c.fillStyle = '#fff';
+            c.beginPath(); c.moveTo(sx - 1.6, 4); c.lineTo(sx + 1.6, 4); c.lineTo(sx, 4 + fl * 0.55); c.closePath(); c.fill();
+          }
+
+          // Swept delta wings + upturned winglets
+          c.globalAlpha = a;
+          c.fillStyle = isGhost ? 'rgba(255,225,77,0.12)' : 'rgba(5,11,24,0.92)';
+          c.strokeStyle = glowC;
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.moveTo(0, -18); c.lineTo(-10, -24); c.lineTo(-15, -4); c.lineTo(-32, 3); c.lineTo(-35, -7);
+          c.lineTo(-27, 6); c.lineTo(-12, 5); c.lineTo(12, 5); c.lineTo(27, 6); c.lineTo(35, -7);
+          c.lineTo(32, 3); c.lineTo(15, -4); c.lineTo(10, -24);
+          c.closePath();
+          c.fill();
+          c.stroke();
+
+          // Cockpit canopy & dorsal spine highlight
+          c.strokeStyle = edgeC;
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.moveTo(-10, -24); c.lineTo(-6, -12); c.lineTo(0, -18); c.lineTo(6, -12); c.lineTo(10, -24);
+          c.moveTo(0, -18); c.lineTo(0, 4);
+          c.moveTo(-8, 1); c.lineTo(0, -11); c.lineTo(8, 1);
+          c.stroke();
+          c.restore();
+        };
+
+        // Translucent Gold Wireframe Ghost Glider at smooth continuous Z (zero jitter!)
+        const gPt = trackAtZ(5.6 + Math.sin(tt * 0.85) * 0.55);
+        const gOff = Math.sin(tt * 1.45 + 0.9) * gPt.halfW * 0.32;
+        drawMiniGlider(gPt.sx + gOff, gPt.sy - 8, 0.52, Math.cos(tt * 1.45 + 0.9) * 0.22, true, false);
+
+        // Player Wireframe AG Glider at fixed smooth Z=2.1 (silky 60 FPS hovering & banking!)
+        const pPt = trackAtZ(2.1);
+        const steer = Math.sin(curvePhase + 0.35);
+        const px = pPt.sx + steer * 22;
+        const py = pPt.sy - 14 + Math.sin(tt * 6.5) * 2.0;
+        const pSegMod = (speedZ + 2.1) % 11;
+        const pBoost = pSegMod >= 5.5 && pSegMod <= 9.0;
+        drawMiniGlider(px, py, 1.0, -steer * 0.26, false, pBoost);
+
+        // High-speed wingtip neon trails
+        c.globalAlpha = 0.5;
+        c.strokeStyle = pBoost ? '#00ffd5' : brt;
+        c.lineWidth = 1.3;
+        c.beginPath();
+        c.moveTo(px - 29, py + 4); c.lineTo(px - 38 - steer * 10, H + 6);
+        c.moveTo(px + 29, py + 4); c.lineTo(px + 38 - steer * 10, H + 6);
+        c.stroke();
+        c.globalAlpha = 1;
+        break;
+      }
+
+      case 'cavex': {
+        // Authentic CAVEX Neon Wireframe Cavern Labyrinth + Gravity-Thrust Ship!
+        // 1. Subtle cavern grid
+        c.strokeStyle = col;
+        c.globalAlpha = 0.11;
+        c.lineWidth = 1;
+        c.beginPath();
+        for (let gx = 20; gx < W; gx += 24) { c.moveTo(gx, 0); c.lineTo(gx, H); }
+        for (let gy = 18; gy < H; gy += 24) { c.moveTo(0, gy); c.lineTo(W, gy); }
+        c.stroke();
+        c.globalAlpha = 1;
+
+        // 2. Beveled Neon Wireframe Cavern Walls (ceiling stalactites + floor ledges)
+        const topPoly = [
+          [0, 0], [W, 0], [W, 24], [W * 0.84, 24], [W * 0.78, 38], [W * 0.60, 38],
+          [W * 0.54, 52], [W * 0.44, 52], [W * 0.39, 26], [W * 0.22, 26], [W * 0.15, 40], [0, 40]
+        ];
+        const botPoly = [
+          [0, H], [0, H - 30], [W * 0.26, H - 30], [W * 0.33, H - 14], [W * 0.44, H - 14],
+          [W * 0.48, H - 34], [W * 0.55, H - 34], [W * 0.60, H - 14], [W * 0.72, H - 14],
+          [W * 0.78, H - 30], [W, H - 30], [W, H]
+        ];
+        const drawRock = (poly) => {
+          c.fillStyle = 'rgba(5, 12, 26, 0.92)';
+          c.beginPath();
+          poly.forEach((p, idx) => idx === 0 ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1]));
+          c.closePath();
+          c.fill();
+          c.strokeStyle = col;
+          c.globalAlpha = 0.34;
+          c.lineWidth = 4.2;
+          c.stroke();
+          c.strokeStyle = brt;
+          c.globalAlpha = 0.95;
+          c.lineWidth = 1.5;
+          c.stroke();
+          c.globalAlpha = 1;
+        };
+        drawRock(topPoly);
+        drawRock(botPoly);
+
+        // 3. Pulsing Laser Gate in central choke (between stalactite & stalagmite)
+        const lx = W * 0.505, ly1 = 52, ly2 = H - 34;
+        const lCyc = (tt * 0.52) % 1;
+        const lActive = lCyc < 0.46;
+        const lWarn = lCyc >= 0.82;
+        if (lActive) {
+          c.strokeStyle = '#ff2a46'; c.lineWidth = 5; c.globalAlpha = 0.38;
+          c.beginPath(); c.moveTo(lx, ly1); c.lineTo(lx, ly2); c.stroke();
+          c.strokeStyle = '#ffffff'; c.lineWidth = 1.6; c.globalAlpha = 0.95;
+          c.beginPath(); c.moveTo(lx, ly1); c.lineTo(lx, ly2); c.stroke();
+        } else if (lWarn) {
+          c.strokeStyle = '#ffe14d'; c.setLineDash([4, 4]); c.lineWidth = 1.3; c.globalAlpha = 0.75;
+          c.beginPath(); c.moveTo(lx, ly1); c.lineTo(lx, ly2); c.stroke();
+          c.setLineDash([]);
+        }
+        c.globalAlpha = 1;
+        c.fillStyle = lActive ? '#ff2a46' : '#ffe14d';
+        c.beginPath(); c.arc(lx, ly1, 3, 0, TAU); c.arc(lx, ly2, 3, 0, TAU); c.fill();
+
+        // 4. REFUEL Pad (left ledge) & EXIT Pad (right ledge)
+        const padL = { x: W * 0.14, y: H - 32, hw: 18 };
+        const padR = { x: W * 0.88, y: H - 32, hw: 18 };
+        c.lineWidth = 3;
+        c.strokeStyle = '#4fffe2';
+        c.beginPath(); c.moveTo(padL.x - padL.hw, padL.y); c.lineTo(padL.x + padL.hw, padL.y); c.stroke();
+        c.strokeStyle = '#39ff14';
+        c.beginPath(); c.moveTo(padR.x - padR.hw, padR.y); c.lineTo(padR.x + padR.hw, padR.y); c.stroke();
+        c.font = '900 7.5px ui-monospace, monospace';
+        c.textAlign = 'center';
+        c.fillStyle = '#4fffe2'; c.fillText('REFUEL', padL.x, padL.y - 6);
+        c.fillStyle = '#39ff14'; c.fillText('EXIT', padR.x, padR.y - 6);
+
+        // 5. Rotating Golden Energy Core in upper-right chamber
+        const cxCore = W * 0.71, cyCore = H * 0.44 + Math.sin(tt * 3.1) * 3;
+        c.save();
+        c.translate(cxCore, cyCore);
+        c.rotate(tt * 2.6);
+        c.strokeStyle = '#ffe14d'; c.lineWidth = 1.8;
+        c.beginPath();
+        c.moveTo(0, -7); c.lineTo(7, 0); c.lineTo(0, 7); c.lineTo(-7, 0);
+        c.closePath(); c.stroke();
+        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, 0, 2.2, 0, TAU); c.fill();
+        c.restore();
+
+        // 6. Wireframe Gravity-Thrust Ship smoothly navigating the cavern!
+        const phase = tt * 0.95;
+        const sx = W * 0.50 + Math.sin(phase) * (W * 0.31);
+        const sy = H * 0.56 - Math.cos(phase * 2) * 14 + Math.sin(phase * 3) * 4;
+        const vx = Math.cos(phase) * (W * 0.31) * 0.95;
+        const vy = Math.sin(phase * 2) * 28;
+        // Ship pitches into horizontal drift while mostly upright fighting gravity
+        const shipAngle = -Math.PI * 0.5 + Math.max(-0.62, Math.min(0.62, vx * 0.0065));
+        const thrusting = vy < 10 || Math.sin(tt * 7) > -0.25;
+
+        c.save();
+        c.translate(sx, sy);
+        c.rotate(shipAngle);
+
+        // Plasma thruster flame
+        if (thrusting) {
+          const fl = 11 + Math.sin(tt * 34) * 4;
+          c.fillStyle = '#ffe14d'; c.globalAlpha = 0.88;
+          c.beginPath(); c.moveTo(-8, -3.5); c.lineTo(-8 - fl, 0); c.lineTo(-8, 3.5); c.closePath(); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.moveTo(-8, -1.6); c.lineTo(-8 - fl * 0.55, 0); c.lineTo(-8, 1.6); c.closePath(); c.fill();
+        }
+        // Wireframe Hull + Skids
+        c.globalAlpha = 1;
+        c.fillStyle = 'rgba(5, 12, 26, 0.95)';
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(12, 0); c.lineTo(-7.5, -8); c.lineTo(-4.5, -3); c.lineTo(-7.5, -3);
+        c.lineTo(-7.5, 3); c.lineTo(-4.5, 3); c.lineTo(-7.5, 8);
+        c.closePath();
+        c.fill(); c.stroke();
+        c.strokeStyle = col; c.lineWidth = 1.3;
+        c.beginPath();
+        c.moveTo(9, 0); c.lineTo(-5, 0);
+        c.moveTo(-7.5, -8); c.lineTo(-10, -9.5);
+        c.moveTo(-7.5, 8); c.lineTo(-10, 9.5);
+        c.stroke();
+        c.restore();
+        break;
+      }
+
+      case 'pulsedash': {
+        // Authentic PULSEDASH Rhythm-Parcours Jumper Preview!
+        const floorY = H * 0.78;
+        const ceilY = H * 0.16;
+        const beat = Math.pow(Math.abs(Math.sin(tt * Math.PI * 2.2)), 4);
+
+        // 1. Beat-pulsing Equalizer Bars & scrolling grid
+        const eqN = 14, eqW = W / eqN;
+        c.fillStyle = col;
+        for (let i = 0; i < eqN; i++) {
+          const bh = (12 + Math.abs(Math.sin(tt * 2.5 + i * 0.8)) * 34) * (0.65 + beat * 0.55);
+          c.globalAlpha = 0.08 + beat * 0.06;
+          c.fillRect(i * eqW + 2, floorY - bh, eqW - 4, bh);
+        }
+        const scroll = (tt * 96) % 240;
+        c.strokeStyle = col; c.globalAlpha = 0.10; c.lineWidth = 1;
+        c.beginPath();
+        const gx0 = -((scroll * 0.5) % 24);
+        for (let gx = gx0; gx < W + 24; gx += 24) { c.moveTo(gx, ceilY); c.lineTo(gx, floorY); }
+        c.stroke();
+        c.globalAlpha = 1;
+
+        // 2. Floor & Ceiling Neon Rails
+        c.fillStyle = 'rgba(4, 10, 22, 0.92)';
+        c.fillRect(0, floorY, W, H - floorY);
+        c.fillRect(0, 0, W, ceilY);
+        c.strokeStyle = brt; c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(0, floorY); c.lineTo(W, floorY);
+        c.moveTo(0, ceilY); c.lineTo(W, ceilY);
+        c.stroke();
+
+        // 3. Repeating Scrolling Parcours Segment (240px loop: Spike -> Block -> Yellow Pad + Pit -> Orb!)
+        const tile = 22;
+        for (let rep = -1; rep <= 2; rep++) {
+          const ox = rep * 240 - scroll;
+
+          // Single Spike at ox + 40
+          const drawMiniSpike = (sx) => {
+            if (sx < -24 || sx > W + 24) return;
+            c.fillStyle = 'rgba(255,42,70,0.28)';
+            c.strokeStyle = '#ff2a46'; c.lineWidth = 1.6;
+            c.beginPath();
+            c.moveTo(sx + 2, floorY); c.lineTo(sx + tile * 0.5, floorY - tile); c.lineTo(sx + tile - 2, floorY);
+            c.closePath(); c.fill(); c.stroke();
+          };
+          drawMiniSpike(ox + 44);
+
+          // Neon Platform Block at ox + 110
+          const bx = ox + 112, bw = tile * 2.2, bh = tile;
+          if (bx > -60 && bx < W + 60) {
+            c.fillStyle = 'rgba(6, 14, 30, 0.94)';
+            c.fillRect(bx, floorY - bh, bw, bh);
+            c.strokeStyle = col; c.lineWidth = 1.8;
+            c.strokeRect(bx, floorY - bh, bw, bh);
+          }
+
+          // Yellow Launch Pad + Double Spikes at ox + 172
+          const px = ox + 170;
+          if (px > -30 && px < W + 30) {
+            c.fillStyle = '#ffe14d'; c.strokeStyle = '#fff'; c.lineWidth = 1.2;
+            c.beginPath(); c.arc(px + tile * 0.5, floorY, tile * 0.4, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+          }
+          drawMiniSpike(ox + 194);
+          drawMiniSpike(ox + 216);
+
+          // Rotating Gold Energy Orb above the pad jump
+          const orbx = ox + 206, orby = floorY - tile * 2.35 + Math.sin(tt * 5) * 2.5;
+          if (orbx > -20 && orbx < W + 20) {
+            c.save(); c.translate(orbx, orby); c.rotate(tt * 3);
+            c.strokeStyle = '#ffe14d'; c.lineWidth = 1.6;
+            c.beginPath(); c.moveTo(0, -6); c.lineTo(6, 0); c.lineTo(0, 6); c.lineTo(-6, 0); c.closePath(); c.stroke();
+            c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 2, 0, TAU); c.fill();
+            c.restore();
+          }
+        }
+
+        // 4. Smooth Synchronized Jumping Cube Trajectory matching the 240px loop!
+        const cubeX = W * 0.28;
+        // Compute player world-x modulo 240 so jump arcs align cleanly over spike, block & pad!
+        const wx = ((cubeX + scroll) % 240 + 240) % 240;
+        let cy = floorY - tile * 0.5;
+        let rot = 0;
+        if (wx >= 16 && wx <= 92) {
+          // Jump cleanly over single spike at 44..66
+          const u = (wx - 16) / 76;
+          cy -= Math.sin(u * Math.PI) * (tile * 1.9);
+          rot = u * Math.PI;
+        } else if (wx >= 92 && wx < 112) {
+          // Quick step-up jump onto block at 112
+          const u = (wx - 92) / 20;
+          cy -= (u * tile + Math.sin(u * Math.PI) * 7);
+          rot = u * Math.PI * 0.5;
+        } else if (wx >= 112 && wx <= 160) {
+          // Gliding cleanly on top of the neon block
+          cy -= tile;
+          rot = Math.PI * 0.5;
+        } else if (wx > 160 && wx < 172) {
+          // Drop smoothly onto the yellow launch pad
+          const u = (wx - 160) / 12;
+          cy -= (1 - u * u) * tile;
+          rot = Math.PI * 0.5;
+        } else if (wx >= 172 || wx < 16) {
+          // Big launch pad arc over double spikes (172 -> 240 -> 16 = 84px span)
+          const d = wx >= 172 ? (wx - 172) : (wx + 68);
+          const u = d / 84;
+          cy -= Math.sin(u * Math.PI) * (tile * 2.55);
+          rot = Math.PI * 0.5 + u * Math.PI * 1.5;
+        }
+
+        // Neon Ribbon Trail behind cube
+        c.strokeStyle = col; c.globalAlpha = 0.42; c.lineWidth = 6;
+        c.beginPath(); c.moveTo(cubeX - 30, floorY - tile * 0.5); c.lineTo(cubeX, cy); c.stroke();
+        c.globalAlpha = 1;
+
+        // Wireframe Player Cube
+        const h = tile * 0.48;
+        c.save();
+        c.translate(cubeX, cy);
+        c.rotate(rot);
+        c.fillStyle = 'rgba(4, 12, 26, 0.96)';
+        c.strokeStyle = '#ffffff'; c.lineWidth = 1.8;
+        c.fillRect(-h, -h, h * 2, h * 2);
+        c.strokeRect(-h, -h, h * 2, h * 2);
+        c.strokeStyle = col; c.lineWidth = 1.5;
+        c.strokeRect(-h * 0.55, -h * 0.55, h * 1.1, h * 1.1);
+        c.fillStyle = '#ffffff';
+        c.fillRect(h * 0.1, -h * 0.25, h * 0.26, h * 0.5);
+        c.restore();
+        break;
+      }
+
+      case 'orbpop': {
+        // Authentic ORBPOP Hex Grid + Bank-Shot Laser Preview!
+        const chW = Math.min(W - 36, 178), chX = (W - chW) * 0.5;
+        const topY = 8, botY = H - 8;
+        c.fillStyle = 'rgba(4, 10, 22, 0.85)';
+        c.fillRect(chX, topY, chW, botY - topY);
+        c.strokeStyle = col; c.lineWidth = 1.6;
+        c.strokeRect(chX, topY, chW, botY - topY);
+
+        const pal = ['#22b8ff', '#ff2a46', '#39ff14', '#ffe14d', '#d946ff'];
+        const orR = 9.5, rowH = orR * 1.72;
+        const rowsData = [
+          [0, 0, 1, 1, 2, 2, 3, 3, 4],
+          [0, 1, 1, 2, 3, 3, 4, 4],
+          [2, 2, 0, 0, 1, 4, 4, 2, 2]
+        ];
+        const drawMiniOrb = (ox, oy, ci) => {
+          c.fillStyle = pal[ci] + '44';
+          c.strokeStyle = pal[ci]; c.lineWidth = 1.6;
+          c.beginPath(); c.arc(ox, oy, orR - 1.2, 0, TAU); c.fill(); c.stroke();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(ox, oy, 2.2, 0, TAU); c.fill();
+        };
+        for (let r = 0; r < rowsData.length; r++) {
+          const row = rowsData[r];
+          for (let ci = 0; ci < row.length; ci++) {
+            const ox = chX + orR + 3 + ci * (orR * 2) + (r % 2 === 1 ? orR : 0);
+            const oy = topY + orR + 2 + r * rowH;
+            drawMiniOrb(ox, oy, row[ci]);
+          }
+        }
+
+        // Danger Line
+        const dngY = botY - 26;
+        c.strokeStyle = '#ff2a46'; c.globalAlpha = 0.6; c.setLineDash([5, 4]); c.lineWidth = 1.3;
+        c.beginPath(); c.moveTo(chX + 3, dngY); c.lineTo(chX + chW - 3, dngY); c.stroke();
+        c.setLineDash([]); c.globalAlpha = 1;
+
+        // Sweeping Bank-Shot Laser & Cannon!
+        const cx = W * 0.5, cy = botY - 12;
+        const ang = -Math.PI * 0.5 + Math.sin(tt * 1.35) * 0.85;
+        let lx = cx, ly = cy, dx = Math.cos(ang), dy = Math.sin(ang);
+        const lpts = [[lx, ly]];
+        for (let s = 0; s < 52; s++) {
+          lx += dx * 4.5; ly += dy * 4.5;
+          if (lx - orR < chX) { lx = chX + orR; dx = Math.abs(dx); lpts.push([lx, ly]); }
+          else if (lx + orR > chX + chW) { lx = chX + chW - orR; dx = -Math.abs(dx); lpts.push([lx, ly]); }
+          if (ly <= topY + orR * 2 + rowH * 2.1) { lpts.push([lx, ly]); break; }
+        }
+        c.strokeStyle = '#ffe14d'; c.globalAlpha = 0.78; c.lineWidth = 1.6; c.setLineDash([5, 5]);
+        c.beginPath(); lpts.forEach((p, idx) => idx === 0 ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1])); c.stroke();
+        c.setLineDash([]); c.globalAlpha = 1;
+
+        // Animated flying orb traveling along laser path periodically
+        const shotU = (tt * 0.85) % 1;
+        if (shotU < 0.65 && lpts.length >= 2) {
+          const p0 = lpts[0], p1 = lpts[1];
+          const u = shotU / 0.65;
+          drawMiniOrb(p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u, 3);
+        }
+
+        c.save(); c.translate(cx, cy); c.rotate(ang + Math.PI * 0.5);
+        c.fillStyle = 'rgba(6,16,36,0.95)'; c.strokeStyle = brt; c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(-7, 7); c.lineTo(-5, -14); c.lineTo(5, -14); c.lineTo(7, 7); c.closePath(); c.fill(); c.stroke();
+        c.restore();
+        drawMiniOrb(cx, cy, 3);
+        break;
+      }
+
+      case 'skyhop': {
+        // Authentic SKYHOP Vertical Platform Hopper with Electric Line Jitter!
+        const chW = Math.min(W - 44, 164), chX = (W - chW) * 0.5;
+        c.fillStyle = 'rgba(4, 10, 22, 0.68)';
+        c.fillRect(chX, 0, chW, H);
+
+        // Electric Side Rails (jitter intensifies on FAST / EXTREME!)
+        strokeBoltOn(c, buildBolt(chX, 0, chX, H, 1.8 * jag, 8, tick * 5 + 3), col, brt, 1.1, 0.72);
+        strokeBoltOn(c, buildBolt(chX + chW, 0, chX + chW, H, 1.8 * jag, 8, tick * 5 + 19), col, brt, 1.1, 0.72);
+
+        // Scrolling Platforms (Solid, Magenta Moving, Green Spring!)
+        const scrollY = (tt * 44) % H;
+        const platDefs = [
+          { rx: 0.14, ry: 0.82, w: 42, mv: false, spr: false },
+          { rx: 0.56, ry: 0.64, w: 42, mv: false, spr: true },
+          { rx: 0.24, ry: 0.45, w: 40, mv: true,  spr: false },
+          { rx: 0.58, ry: 0.26, w: 42, mv: false, spr: false },
+          { rx: 0.22, ry: 0.08, w: 38, mv: false, spr: false }
+        ];
+        for (let i = 0; i < platDefs.length; i++) {
+          const pd = platDefs[i];
+          const py = ((pd.ry * H + scrollY) % H);
+          const mx = pd.mv ? Math.sin(tt * 2.2 + i) * 24 : 0;
+          const px = chX + pd.rx * (chW - pd.w) + mx;
+          const pCol = pd.mv ? '#ff44f5' : col;
+          c.fillStyle = pd.mv ? 'rgba(255,68,245,0.22)' : 'rgba(6,18,38,0.92)';
+          c.fillRect(px, py, pd.w, 6);
+          strokeBoltOn(c, buildBolt(px, py, px + pd.w, py, 1.3 * jag, 4, tick * 7 + i * 13), pCol, '#ffffff', 1.2, 0.94);
+          if (pd.spr) {
+            c.fillStyle = '#39ff14';
+            c.fillRect(px + pd.w * 0.5 - 7, py - 4, 14, 4);
+          }
+        }
+
+        // Hovering Red Drone
+        const drX = chX + chW * 0.5 + Math.cos(tt * 1.9) * (chW * 0.30);
+        const drY = H * 0.24;
+        c.fillStyle = 'rgba(255,42,70,0.28)'; c.strokeStyle = '#ff2a46'; c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(drX, drY - 7); c.lineTo(drX + 9, drY); c.lineTo(drX, drY + 7); c.lineTo(drX - 9, drY); c.closePath();
+        c.fill(); c.stroke();
+
+        // Smooth Bouncing Neon Hopper Pod!
+        const hopPhase = (tt * 1.7) % 1;
+        const hx = chX + chW * 0.5 + Math.sin(tt * 1.35) * (chW * 0.26);
+        const hy = H * 0.72 - Math.sin(hopPhase * Math.PI) * 44;
+        c.strokeStyle = col; c.globalAlpha = 0.4; c.lineWidth = 4;
+        c.beginPath(); c.moveTo(hx, hy + 18); c.lineTo(hx, hy + 4); c.stroke();
+        c.globalAlpha = 1;
+        c.save(); c.translate(hx, hy);
+        c.fillStyle = 'rgba(4,12,26,0.96)'; c.strokeStyle = '#ffffff'; c.lineWidth = 1.8;
+        c.beginPath(); c.moveTo(0, -10); c.lineTo(8, -1); c.lineTo(6, 8); c.lineTo(-6, 8); c.lineTo(-8, -1); c.closePath();
+        c.fill(); c.stroke();
+        c.fillStyle = brt; c.fillRect(-3, -3, 2.5, 3); c.fillRect(1.5, -3, 2.5, 3);
+        c.restore();
         break;
       }
     }

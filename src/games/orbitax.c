@@ -30,7 +30,8 @@
 
 typedef struct {
     float base_zoom, max_zoom, ramp;        /* rings per second */
-    float speed;                            /* pixels per second */
+    float ring_ramp;                        /* more of it per ring cleared */
+    float speed;                            /* pixels per second, grows with the zoom */
     float rot;                              /* radians per second */
     float extra_open;
     float bpm;
@@ -40,9 +41,9 @@ typedef struct {
 } cfg_t;
 
 static const cfg_t cfgs[3] = {
-    { 0.56f, 1.18f, 0.011f, 290 * SC, 0.00f, 0.24f, 128, 2, 3.4f * SC, 14, { 255, 209, 102 } },
-    { 0.78f, 1.52f, 0.014f, 335 * SC, 0.18f, 0.16f, 142, 3, 4.8f * SC, 22, {  56, 242, 255 } },
-    { 1.00f, 1.90f, 0.018f, 380 * SC, 0.34f, 0.10f, 156, 3, 6.2f * SC, 32, {   0, 245, 212 } },
+    { 0.62f, 3.6f, 0.032f, 0.018f, 310 * SC, 0.06f, 0.24f, 128, 2, 3.4f * SC, 14, { 255, 209, 102 } },
+    { 0.86f, 4.2f, 0.046f, 0.024f, 360 * SC, 0.22f, 0.16f, 142, 3, 4.8f * SC, 22, {  56, 242, 255 } },
+    { 1.12f, 5.0f, 0.062f, 0.032f, 410 * SC, 0.36f, 0.10f, 156, 3, 6.2f * SC, 32, {   0, 245, 212 } },
 };
 
 typedef struct { uint16_t spoke, arc; } ring_t;
@@ -65,6 +66,8 @@ static uint16_t last_gates;
 static int path_head, path_len;
 static float elapsed, ambient, zoom, world, rot_flip;
 static int rot_dir;
+static float speed_mult;                   /* the zoom rate over the mode's first one */
+static int next_speed, banner_speed;        /* in tenths: the next "SPEED UP!", the one shown */
 static float p_ring, p_angle;
 static int max_ring;
 static float beat_acc, pulse, orb_zap, flash, shake, scrape_t, banner_t, dead_t;
@@ -314,7 +317,8 @@ static void start(int mode)
 
     beat_acc = 0; beat_step = 0;
     pulse = 0.8f; orb_zap = 0; flash = 0.28f; shake = 0; scrape_t = 0;
-    banner_t = 1.6f; banner_ring = 0;
+    banner_t = 1.6f; banner_ring = 0; banner_speed = 0;
+    speed_mult = 1.0f; next_speed = 15;
     dead = false; dead_t = 0;
 
     for (int i = 0; i < SPARK_N; i++) {
@@ -387,7 +391,26 @@ static bool update(const sp_in_t *in, float dt)
 
     elapsed += dt;
 
-    float step = 60.0f / cfg->bpm / 4;
+    /* the zoom never stops gaining: with the time played and with every ring cleared */
+    int cleared = max_ring > 2 ? max_ring - 2 : 0;
+    float rate = cfg->base_zoom + elapsed * cfg->ramp + (float)cleared * cfg->ring_ramp;
+    if (rate > cfg->max_zoom) rate = cfg->max_zoom;
+    speed_mult = rate / cfg->base_zoom;
+    if (speed_mult * 10.0f >= (float)next_speed) {
+        static const uint16_t up[4] = { 880, 1109, 1319, 1760 };
+        for (int i = 0; i < 4; i++)
+            sp_tone(up[i], 55);
+        if (flash < 0.22f) flash = 0.22f;
+        banner_speed = next_speed;
+        banner_ring = 0;
+        banner_t = 1.4f;
+        next_speed += 5;
+    }
+
+    /* the beat quickens with it */
+    float quick = 1.0f + (speed_mult - 1.0f) * 0.28f;
+    if (quick > 1.6f) quick = 1.6f;
+    float step = 60.0f / (cfg->bpm * quick) / 4;
     beat_acc += dt;
     while (beat_acc >= step) {
         beat_acc -= step;
@@ -398,22 +421,23 @@ static bool update(const sp_in_t *in, float dt)
         beat_step++;
     }
 
-    /* the zoom: faster with time, and faster still for a player far ahead */
-    float rate = cfg->base_zoom + elapsed * cfg->ramp;
-    if (rate > cfg->max_zoom) rate = cfg->max_zoom;
+    /* and faster still for a player far ahead */
     float lead = p_ring - zoom;
-    if (lead > 4.6f) rate += (lead - 4.6f) * 0.28f;
+    if (lead > 4.4f) rate += (lead - 4.4f) * 0.34f;
     zoom += rate * dt;
 
-    if (cfg->rot > 0) {
-        if (mode_now == SP_EXTREME) {
+    /* the world turns: on NORMAL from ring 6, with reversals on EXTREME and late on FAST */
+    if (mode_now != SP_NORMAL || cleared >= 6) {
+        if (mode_now == SP_EXTREME || (mode_now == SP_FAST && speed_mult >= 1.8f)) {
             rot_flip -= dt;
             if (rot_flip <= 0) {
                 rot_dir = -rot_dir;
-                rot_flip = sp_rnd_range(4.5f, 8.0f);
+                float least = 4.8f - speed_mult * 0.5f;
+                if (least < 2.6f) least = 2.6f;
+                rot_flip = least + sp_rndf() * 2.5f;
             }
         }
-        world += (float)rot_dir * cfg->rot * dt;
+        world += (float)rot_dir * cfg->rot * (1.0f + (speed_mult - 1.0f) * 0.55f) * dt;
         if (world > SP_TAU) world -= SP_TAU;
         if (world < -SP_TAU) world += SP_TAU;
     }
@@ -422,7 +446,7 @@ static bool update(const sp_in_t *in, float dt)
 
     /* the joystick points on the screen, as the page's arrow keys */
     if (in->dx || in->dy) {
-        float v = cfg->speed;
+        float v = cfg->speed * (1.0f + (speed_mult - 1.0f) * 0.48f);  /* so the pen can keep up */
         if (in->dx && in->dy) v *= 0.70710678f;
         float vx = (float)in->dx * v, vy = (float)in->dy * v;
         float r = ring_r(p_ring);
@@ -462,6 +486,7 @@ static bool update(const sp_in_t *in, float dt)
                 sp_tone(up[i], 55);
             flash = 0.42f;
             banner_ring = shown;
+            banner_speed = 0;
             banner_t = 1.4f;
         }
     }
@@ -669,12 +694,17 @@ static void draw(void)
 
     int shown = max_ring - 2;
     int cs = (int)(elapsed * 100);
+    int tenths = (int)(speed_mult * 10.0f + 0.5f);
     sp_hud_row("RING", sp_fmt("%d", shown < 0 ? 0 : shown),
-               "TIME", sp_fmt("%d.%02d", cs / 100, cs % 100), NULL, NULL);
+               "SPEED", sp_fmt("%d.%dX", tenths / 10, tenths % 10),
+               "TIME", sp_fmt("%d.%02d", cs / 100, cs % 100));
     if (dead)
         return;
     if (banner_t > 0) {
-        if (banner_ring)
+        if (banner_speed)
+            sp_banner(SP_W / 2, 50, sp_fmt("SPEED UP! %d.%dX", banner_speed / 10, banner_speed % 10),
+                      RGB(255, 224, 102));
+        else if (banner_ring)
             sp_banner(SP_W / 2, 50, sp_fmt("RING %d REACHED!", banner_ring), SP_WHITE);
         else
             sp_banner(SP_W / 2, 50, "DRAW OUTWARD", sp_th.bright);

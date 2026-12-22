@@ -1,6 +1,6 @@
 /* sp.h -- SPARKADE on the PicoBoy Color Plus: what the games and the frame share.
  *
- * Sixteen arcade games in one firmware, in the look of sparkade.de: dark
+ * Nineteen arcade games in one firmware, in the look of sparkade.de: dark
  * blue, glowing lines, slanted boxes. A game is one file in src/games/ that
  * fills an sp_game_t; everything around it (launcher, choice of mode, game
  * over, best scores) is sp_core.c.
@@ -88,7 +88,10 @@ void sp_poly(const int16_t *xy, int n, px_t c);             /* closed outline, x
 void sp_poly_fill(const int16_t *xy, int n, px_t c);        /* convex, filled */
 
 /* Light: the colour is added to what is there (sp_add). Lines that cross get
- * brighter, as on the web page. */
+ * brighter, as on the web page.
+ *
+ * Lines, circles and discs have soft edges: a slanted line shares its colour
+ * between two pixels instead of stepping. Lines along an axis are exact. */
 void sp_px_add(int x, int y, px_t c);
 void sp_fill_add(int x, int y, int w, int h, px_t c);
 void sp_line_add(int x0, int y0, int x1, int y1, px_t c);
@@ -209,7 +212,7 @@ void sp_sfx_win(void);          /* level or wave done */
 void sp_sfx_ui(void);           /* a step in a menu */
 
 /* ---- memory ----------------------------------------------------------------- */
-/* All sixteen games are in one firmware, and only one runs: keep a game's
+/* All the games are in one firmware, and only one runs: keep a game's
  * static variables small (a few KB) and take anything bigger from here.
  * 96 KB in all, handed out from the start, given back as a whole when the
  * next game starts. Zeroed. NULL when it does not fit: say so in the draw. */

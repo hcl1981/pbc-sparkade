@@ -6,6 +6,7 @@
  */
 #include <string.h>
 #include "pico/stdlib.h"
+#include "pico/stdio_usb.h"
 #include "hardware/clocks.h"
 #include "hardware/flash.h"
 #include "hardware/sync.h"
@@ -138,6 +139,9 @@ int main(void)
         sleep_ms(12);
     }
     pbc_audio_init();
+    /* a serial port on USB, only so that a new firmware gets in without the BOOT
+     * button: opening it at 1200 baud restarts the board as the BOOTSEL drive */
+    stdio_usb_init();
 
     uint64_t last = time_us_64();
     for (;;) {

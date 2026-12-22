@@ -365,6 +365,7 @@
     <div class="hud-box">
       <div class="hud-label" id="hudMode">NORMAL</div>
       <div class="hud-value" id="hudRing">RING 0</div>
+      <div class="hud-sub" id="hudSpeed">SPEED 1.0×</div>
     </div>
     <div class="hud-right">
       <div class="hud-box" style="text-align: right;">
@@ -451,11 +452,12 @@
         normal: {
           label: 'NORMAL',
           titleGlow: 'rgba(34, 184, 255, 0.65)',
-          baseZoomSpeed: 0.56,     // rings zoomed out per second
-          maxZoomSpeed: 1.18,
-          zoomRamp: 0.011,
-          drawSpeed: 290,          // screen px/s (scaled to base unit)
-          rotSpeed: 0.0,           // steady orientation on Normal
+          baseZoomSpeed: 0.62,     // rings zoomed out per second
+          maxZoomSpeed: 3.6,
+          zoomRamp: 0.032,         // steady acceleration per second
+          ringRamp: 0.018,         // extra acceleration per ring cleared
+          drawSpeed: 310,          // screen px/s (scales up with speed!)
+          rotSpeed: 0.06,          // builds gradually as speed climbs
           extraOpenChance: 0.24,   // extra outward shortcuts for smoother flow
           bpm: 128,
           bolt: { depth: 2, jitter: 3.4, chaos: 0.28, flickerHz: 14 },
@@ -474,11 +476,12 @@
         fast: {
           label: 'FAST',
           titleGlow: 'rgba(255, 42, 70, 0.7)',
-          baseZoomSpeed: 0.78,
-          maxZoomSpeed: 1.52,
-          zoomRamp: 0.014,
-          drawSpeed: 335,
-          rotSpeed: 0.18,          // gentle hypnotic rotation
+          baseZoomSpeed: 0.86,
+          maxZoomSpeed: 4.2,
+          zoomRamp: 0.046,
+          ringRamp: 0.024,
+          drawSpeed: 360,
+          rotSpeed: 0.22,          // escalating rotation
           extraOpenChance: 0.16,
           bpm: 142,
           bolt: { depth: 3, jitter: 4.8, chaos: 0.62, flickerHz: 22 },
@@ -497,11 +500,12 @@
         extreme: {
           label: 'EXTREME',
           titleGlow: 'rgba(182, 61, 255, 0.72)',
-          baseZoomSpeed: 1.0,
-          maxZoomSpeed: 1.9,
-          zoomRamp: 0.018,
-          drawSpeed: 380,
-          rotSpeed: 0.34,          // faster rotation with reversals
+          baseZoomSpeed: 1.12,
+          maxZoomSpeed: 5.0,
+          zoomRamp: 0.062,
+          ringRamp: 0.032,
+          drawSpeed: 410,
+          rotSpeed: 0.36,          // intense accelerating rotation with reversals
           extraOpenChance: 0.10,
           bpm: 156,
           bolt: { depth: 3, jitter: 6.2, chaos: 0.92, flickerHz: 32 },
@@ -896,6 +900,8 @@
       let particles = [];
       let vortexSparks = [];
       let milestoneTimeout = null;
+      let nextSpeedAnnounce = 1.5;
+      const hudSpeed = document.getElementById('hudSpeed');
 
       // Input state (Pointer direct drawing + Keyboard)
       let pointerActive = false;
@@ -1031,7 +1037,9 @@
 
         hudMode.textContent = cfg.label;
         hudRing.textContent = 'RING 0';
+        if (hudSpeed) hudSpeed.textContent = 'SPEED 1.0×';
         hudTime.textContent = '0.00';
+        nextSpeedAnnounce = 1.5;
         updateBestLabels();
 
         dangerHint.classList.remove('show');
@@ -1345,8 +1353,25 @@
         elapsed += dt;
         hudTime.textContent = elapsed.toFixed(2);
 
-        // Beat clock
-        const stepInterval = 60 / cfg.bpm / 4;
+        // Continuous, relentless Zoom-Out Acceleration (scales with BOTH time & rings cleared!)
+        const clearedRings = Math.max(0, maxRingReached - 2);
+        const rawZoomRate = cfg.baseZoomSpeed + elapsed * cfg.zoomRamp + clearedRings * cfg.ringRamp;
+        const baseZoomRate = Math.min(cfg.maxZoomSpeed, rawZoomRate);
+        const speedMult = baseZoomRate / cfg.baseZoomSpeed;
+        if (hudSpeed) {
+          hudSpeed.textContent = `SPEED ${speedMult.toFixed(1)}×`;
+          hudSpeed.style.color = speedMult >= 2.0 ? '#ffe066' : '';
+        }
+        if (speedMult >= nextSpeedAnnounce) {
+          showMilestone(`SPEED UP! ${nextSpeedAnnounce.toFixed(1)}× ⚡`);
+          flashAlpha = Math.max(flashAlpha, 0.22);
+          sound.playMilestone();
+          nextSpeedAnnounce += 0.5;
+        }
+
+        // Dynamic accelerating Beat Clock!
+        const liveBpm = cfg.bpm * Math.min(1.6, 1 + (speedMult - 1) * 0.28);
+        const stepInterval = 60 / liveBpm / 4;
         beatAccum += dt;
         while (beatAccum >= stepInterval) {
           beatAccum -= stepInterval;
@@ -1355,21 +1380,21 @@
           beatStep++;
         }
 
-        // Continuous Zoom-Out! (Slightly accelerates if player surges way ahead near the rim)
-        const baseZoomRate = Math.min(cfg.maxZoomSpeed, cfg.baseZoomSpeed + elapsed * cfg.zoomRamp);
-        const leadBonus = pRing - zoom > 4.6 ? (pRing - zoom - 4.6) * 0.28 : 0;
+        const leadBonus = pRing - zoom > 4.4 ? (pRing - zoom - 4.4) * 0.34 : 0;
         zoom += (baseZoomRate + leadBonus) * dt;
 
-        // World rotation on FAST / EXTREME
-        if (cfg.rotSpeed > 0) {
-          if (difficultyKey === 'extreme') {
+        // Escalating World Rotation (kicks in gently on Normal after Ring 6, intensifies on Fast & Extreme!)
+        const rotActive = (difficultyKey !== 'normal' || clearedRings >= 6);
+        if (cfg.rotSpeed > 0 && rotActive) {
+          if (difficultyKey === 'extreme' || (difficultyKey === 'fast' && speedMult >= 1.8)) {
             rotFlipTimer -= dt;
             if (rotFlipTimer <= 0) {
               rotDir = -rotDir;
-              rotFlipTimer = 4.5 + Math.random() * 3.5;
+              rotFlipTimer = Math.max(2.6, 4.8 - speedMult * 0.5) + Math.random() * 2.5;
             }
           }
-          worldAngle += rotDir * cfg.rotSpeed * dt;
+          const liveRot = cfg.rotSpeed * (1 + (speedMult - 1) * 0.55);
+          worldAngle += rotDir * liveRot * dt;
         }
 
         // Ensure outer maze rings exist & prune rings swallowed by the center
@@ -1377,9 +1402,9 @@
         maze.ensureRing(maxNeeded);
         maze.pruneBelow(Math.floor(zoom) - 2);
 
-        // Compute desired screen-space velocity from Touch/Mouse OR Keyboard
+        // Compute desired screen-space velocity (scales up cleanly so skilled players can outrun high speeds!)
         let vx = 0, vy = 0;
-        const speedPx = cfg.drawSpeed * screenScale;
+        const speedPx = cfg.drawSpeed * (1 + (speedMult - 1) * 0.48) * screenScale;
 
         if (pointerActive) {
           const pos = polarToScreen(pRing, pAngle);

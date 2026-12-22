@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>SKYHOP — SPARKADE</title>
+<style>
+  :root {
+    --bg: #03060e;
+    --accent: #22b8ff;
+    --accent-bright: #a6ecff;
+    --accent-glow: rgba(34, 184, 255, 0.48);
+    --panel: rgba(7, 13, 26, 0.88);
+    --text: #eaf6ff;
+    --muted: #7c97b8;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    touch-action: none;
+  }
+  canvas#game {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+  }
+
+  #hud {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 12;
+  }
+  .hud-group { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; flex-shrink: 0; }
+  .hud-box {
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow), inset 0 0 8px rgba(255,255,255,0.04);
+    padding: 4px 10px;
+    transform: skewX(-12deg);
+    backdrop-filter: blur(5px);
+  }
+  .hud-box > div { transform: skewX(12deg); }
+  .hud-label { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); font-weight: 800; line-height: 1.1; }
+  .hud-val { font-size: 15px; font-weight: 900; color: #fff; text-shadow: 0 0 10px var(--accent-glow); font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .hud-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    color: var(--text);
+    padding: 6px 10px;
+    transform: skewX(-12deg);
+    font-weight: 900;
+    font-size: 10.5px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    box-shadow: 0 0 10px var(--accent-glow);
+    white-space: nowrap;
+  }
+  .hud-btn span { display: inline-block; transform: skewX(12deg); }
+  .hud-btn:active { transform: skewX(-12deg) scale(0.94); }
+
+  /* Subtle thumb cues on touch devices (whole left/right half steers!) */
+  #touch-cues {
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: none;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 10;
+  }
+  @media (pointer: coarse) { #touch-cues.active { display: flex; } }
+  .cue {
+    width: 56px;
+    height: 46px;
+    border-radius: 8px;
+    border: 1.5px solid var(--accent);
+    background: rgba(6, 14, 28, 0.42);
+    color: var(--accent-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 900;
+    opacity: 0.65;
+    transform: skewX(-10deg);
+  }
+  .cue span { transform: skewX(10deg); }
+  .cue.lit { background: var(--accent); color: #030712; opacity: 0.95; }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, rgba(6, 12, 26, 0.68) 0%, rgba(2, 4, 10, 0.92) 100%);
+    backdrop-filter: blur(5px);
+    z-index: 25;
+    padding: 16px;
+    overflow-y: auto;
+    transition: opacity 0.2s;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .card {
+    width: min(460px, 100%);
+    margin: auto;
+    background: rgba(7, 12, 24, 0.95);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 38px var(--accent-glow), inset 0 0 24px rgba(255,255,255,0.03);
+    padding: 24px 20px 20px;
+    text-align: center;
+  }
+  .title {
+    font-size: clamp(32px, 8.5vw, 48px);
+    font-weight: 950;
+    letter-spacing: 5px;
+    font-style: italic;
+    color: #fff;
+    text-shadow: 0 0 14px var(--accent), 0 0 34px var(--accent);
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+    margin-bottom: 16px;
+    font-weight: 700;
+  }
+  .diff-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+  .diff-btn {
+    cursor: pointer;
+    background: rgba(12, 20, 38, 0.86);
+    border: 1.5px solid rgba(255,255,255,0.16);
+    color: #9cb4d0;
+    padding: 9px 6px;
+    transform: skewX(-10deg);
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+  }
+  .diff-btn span { display: block; transform: skewX(10deg); }
+  .diff-btn small { display: block; font-size: 9px; opacity: 0.78; margin-top: 2px; font-family: ui-monospace, monospace; }
+  .diff-btn[data-diff="normal"].active { border-color: #22b8ff; color: #fff; background: rgba(34, 184, 255, 0.24); box-shadow: 0 0 18px rgba(34, 184, 255, 0.48); }
+  .diff-btn[data-diff="fast"].active { border-color: #ff2a46; color: #fff; background: rgba(255, 42, 70, 0.24); box-shadow: 0 0 18px rgba(255, 42, 70, 0.50); }
+  .diff-btn[data-diff="extreme"].active { border-color: #b63dff; color: #fff; background: rgba(182, 61, 255, 0.24); box-shadow: 0 0 18px rgba(182, 61, 255, 0.54); }
+
+  .primary-btn, .secondary-btn {
+    cursor: pointer;
+    padding: 13px 22px;
+    transform: skewX(-12deg);
+    font-weight: 950;
+    font-size: 14px;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    border: none;
+    width: 100%;
+  }
+  .primary-btn { background: var(--accent); color: #030712; box-shadow: 0 0 24px var(--accent-glow); }
+  .secondary-btn { background: rgba(12, 22, 42, 0.9); color: var(--text); border: 1.5px solid var(--accent); }
+  .primary-btn span, .secondary-btn span { display: inline-block; transform: skewX(12deg); }
+  .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+  .controls-hint { margin-top: 14px; font-size: 11px; color: var(--muted); line-height: 1.65; }
+  .controls-hint strong { color: #eaf6ff; }
+  .kbd { display: inline-block; padding: 1px 6px; border: 1px solid rgba(255,255,255,0.28); border-radius: 3px; color: #fff; font-weight: 800; font-size: 10px; background: rgba(255,255,255,0.06); }
+  .go-score { font-size: clamp(34px, 9vw, 50px); font-weight: 950; color: #fff; text-shadow: 0 0 18px var(--accent); font-family: ui-monospace, monospace; margin: 6px 0 4px; }
+  .go-meta { font-size: 12px; color: var(--accent-bright); letter-spacing: 1.3px; margin-bottom: 14px; font-weight: 700; }
+
+  @media (max-width: 540px) {
+    #hud { left: 7px; right: 7px; }
+    .hud-group { gap: 4px; }
+    .hud-box { padding: 3px 7px; }
+    .hud-label { font-size: 7px; letter-spacing: 1px; }
+    .hud-val { font-size: 13px; }
+    .hud-btn { padding: 5px 7px; font-size: 9.5px; letter-spacing: 0.6px; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-group">
+    <div class="hud-box"><div><div class="hud-label">SCORE</div><div class="hud-val" id="hud-score">0</div></div></div>
+    <div class="hud-box"><div><div class="hud-label">HEIGHT</div><div class="hud-val" id="hud-height">0m</div></div></div>
+  </div>
+  <div class="hud-group">
+    <button type="button" class="hud-btn" id="btn-restart" title="Restart (R)"><span>↺<span class="hide-sm"> NEW</span></span></button>
+    <button type="button" class="hud-btn" id="btn-mute"><span>SFX ON</span></button>
+  </div>
+</div>
+
+<div id="touch-cues">
+  <div class="cue" id="cue-l"><span>◀</span></div>
+  <div class="cue" id="cue-r"><span>▶</span></div>
+</div>
+
+<div id="menu-overlay" class="overlay">
+  <div class="card">
+    <div class="title">SKYHOP</div>
+    <div class="subtitle">NEON VERTICAL PLATFORM HOPPER</div>
+
+    <div class="diff-row">
+      <button type="button" class="diff-btn active" data-diff="normal"><span>NORMAL<small id="best-normal">0</small></span></button>
+      <button type="button" class="diff-btn" data-diff="fast"><span>FAST<small id="best-fast">0</small></span></button>
+      <button type="button" class="diff-btn" data-diff="extreme"><span>EXTREME<small id="best-extreme">0</small></span></button>
+    </div>
+
+    <button type="button" class="primary-btn" id="btn-start"><span>LAUNCH UPWARD ⚡</span></button>
+    <div class="controls-hint">
+      <span class="kbd">←</span>/<span class="kbd">→</span> or <span class="kbd">A</span>/<span class="kbd">D</span> (or <strong>Tap Left / Right half</strong>) to Steer · Screen edges wrap!<br>
+      Bounce on <strong>Neon Decks</strong>, <strong>Green Springs</strong> &amp; grab <strong>Jetpacks</strong>!<br>
+      Stomp <strong>Red Drones</strong> from above for +300 · Watch out for cracking glass!
+    </div>
+  </div>
+</div>
+
+<div id="gameover-overlay" class="overlay hidden">
+  <div class="card">
+    <div class="subtitle" id="go-sub">SKYHOP · NORMAL</div>
+    <div class="title" style="font-size: clamp(26px, 7vw, 38px); color:#ff2a46; text-shadow:0 0 22px #ff2a46;">SIGNAL LOST</div>
+    <div class="go-score" id="go-score">0</div>
+    <div class="go-meta" id="go-meta">HEIGHT 0m · 0 STOMPS</div>
+    <div class="btn-row">
+      <button type="button" class="primary-btn" id="btn-retry"><span>HOP AGAIN (R)</span></button>
+      <button type="button" class="secondary-btn" id="btn-menu"><span>MENU (ESC)</span></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'skyhop_bests_v1';
+  const MUTE_KEY = 'voltarcade_muted_v1';
+  const WORLD_W = 420; // Consistent horizontal physics width!
+  const JUMP_V = -760;
+  const SPRING_V = -1380;
+  const GRAV = 1780;   // Exact peak jump height = 760^2 / (2*1780) = 162.2 world-px!
+
+  const DIFFS = {
+    normal: {
+      label: 'NORMAL', accent: '#22b8ff', bright: '#a6ecff', glow: 'rgba(34,184,255,0.48)',
+      bgIn: '#091f40', bgOut: '#03060e',
+      platW: 78, moveChance: 0.16, glassChance: 0.14, droneRate: 0.04, speedScale: 1.0, scoreMult: 1.0,
+      jagged: 0.5, boltRate: 12
+    },
+    fast: {
+      label: 'FAST', accent: '#ff2a46', bright: '#ffb0bc', glow: 'rgba(255,42,70,0.50)',
+      bgIn: '#2d0814', bgOut: '#080205',
+      platW: 66, moveChance: 0.28, glassChance: 0.22, droneRate: 0.075, speedScale: 1.12, scoreMult: 1.35,
+      jagged: 3.0, boltRate: 22
+    },
+    extreme: {
+      label: 'EXTREME', accent: '#b63dff', bright: '#ecc2ff', glow: 'rgba(182,61,255,0.54)',
+      bgIn: '#20083b', bgOut: '#06020c',
+      platW: 58, moveChance: 0.38, glassChance: 0.28, droneRate: 0.11, speedScale: 1.24, scoreMult: 1.75,
+      jagged: 5.4, boltRate: 30
+    }
+  };
+
+  let bests = { normal: 0, fast: 0, extreme: 0 };
+  try { bests = { ...bests, ...(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')) }; } catch (_) {}
+  function saveBests() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bests)); } catch (_) {} }
+
+  class Synth {
+    constructor() {
+      this.ctx = null;
+      this.muted = (() => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (_) { return false; } })();
+    }
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    }
+    toggle() {
+      this.muted = !this.muted;
+      try { localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0'); } catch (_) {}
+      return this.muted;
+    }
+    hop() {
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(280, now); o.frequency.exponentialRampToValueAtTime(660, now + 0.085);
+      g.gain.setValueAtTime(0.065, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.1);
+    }
+    spring() {
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(340, now); o.frequency.exponentialRampToValueAtTime(1420, now + 0.22);
+      g.gain.setValueAtTime(0.09, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.25);
+    }
+    glass() {
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(940, now); o.frequency.exponentialRampToValueAtTime(240, now + 0.09);
+      g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.11);
+    }
+    jet() {
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime;
+      [440, 660, 880, 1180].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f, now + i * 0.05);
+        g.gain.setValueAtTime(0.055, now + i * 0.05); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.2);
+        o.connect(g).connect(ctx.destination); o.start(now + i * 0.05); o.stop(now + i * 0.05 + 0.22);
+      });
+    }
+    stomp() {
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(520, now); o.frequency.exponentialRampToValueAtTime(1120, now + 0.12);
+      g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.15);
+    }
+    fall() {
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(340, now); o.frequency.exponentialRampToValueAtTime(48, now + 0.42);
+      g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.46);
+    }
+  }
+  const sfx = new Synth();
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const menuOverlay = document.getElementById('menu-overlay');
+  const goOverlay = document.getElementById('gameover-overlay');
+  const touchCues = document.getElementById('touch-cues');
+  const cueL = document.getElementById('cue-l');
+  const cueR = document.getElementById('cue-r');
+  const hudScore = document.getElementById('hud-score');
+  const hudHeight = document.getElementById('hud-height');
+  const btnRestart = document.getElementById('btn-restart');
+  const btnMute = document.getElementById('btn-mute');
+  btnMute.querySelector('span').textContent = sfx.muted ? 'SFX OFF' : 'SFX ON';
+
+  let W = window.innerWidth, H = window.innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 2);
+  let SCALE = 1, PLAY_X = 0, VIEW_H = 740;
+
+  let currentDiff = 'normal';
+  let cfg = DIFFS.normal;
+  let state = 'menu'; // 'menu' | 'playing' | 'over'
+  let globalT = 0, maxHeightPx = 0, bonusPts = 0, stomps = 0, shake = 0;
+
+  const player = { x: WORLD_W * 0.5, y: 0, vx: 0, vy: 0, r: 16, facing: 1, jetT: 0, stretch: 1 };
+  let camY = -VIEW_H * 0.5;
+  let highestPlatY = 0;
+  let lastWasGlass = false;
+
+  const plats = [];  // { x, y, w, type: 'solid'|'move'|'glass', vx, broken, spring, jet }
+  const drones = []; // { x, y, vx, r }
+  const sparks = [];
+  const pops = [];
+  const trail = [];
+  const input = { left: false, right: false };
+  const activeTouches = new Map();
+
+  function applyTheme(key) {
+    currentDiff = key;
+    cfg = DIFFS[key];
+    const r = document.documentElement.style;
+    r.setProperty('--accent', cfg.accent);
+    r.setProperty('--accent-bright', cfg.bright);
+    r.setProperty('--accent-glow', cfg.glow);
+    document.querySelectorAll('.diff-btn').forEach((b) => b.classList.toggle('active', b.dataset.diff === key));
+    refreshBests();
+  }
+  function refreshBests() {
+    for (const k of ['normal', 'fast', 'extreme']) {
+      const el = document.getElementById('best-' + k);
+      if (el) el.textContent = Math.floor(bests[k]).toLocaleString();
+    }
+  }
+  function emitSparks(wx, wy, col, n = 12, spd = 190) {
+    for (let i = 0; i < n; i++) {
+      if (sparks.length > 220) break;
+      const a = Math.random() * Math.PI * 2, v = (0.3 + Math.random() * 0.85) * spd;
+      sparks.push({ x: wx, y: wy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.25 + Math.random() * 0.25, maxLife: 0.5, col });
+    }
+  }
+
+  function spawnNextPlatform() {
+    const heightM = Math.max(0, -highestPlatY / 25);
+    const prog = Math.min(1, heightM / 450);
+    // Vertical gap strictly guaranteed <= 122px (< 162px jump peak!)
+    const minGap = 56 + prog * 18;
+    const maxGap = 92 + prog * 30;
+    const dy = minGap + Math.random() * (maxGap - minGap);
+    highestPlatY -= dy;
+
+    const w = Math.max(52, cfg.platW - prog * 10);
+    const x = 14 + Math.random() * (WORLD_W - w - 28);
+    let type = 'solid';
+    const r = Math.random();
+    if (!lastWasGlass && r < cfg.glassChance + prog * 0.08) {
+      type = 'glass';
+      lastWasGlass = true;
+    } else {
+      lastWasGlass = false;
+      if (r < cfg.glassChance + cfg.moveChance + prog * 0.14) type = 'move';
+    }
+
+    const spring = (type !== 'glass' && Math.random() < 0.14);
+    const jet = (!spring && type === 'solid' && heightM > 40 && Math.random() < 0.045);
+    plats.push({
+      x, y: highestPlatY, w, type,
+      vx: type === 'move' ? ((Math.random() < 0.5 ? 1 : -1) * (65 + prog * 65) * cfg.speedScale) : 0,
+      broken: false, spring, jet
+    });
+
+    // Occasionally spawn a hovering Red Drone above safe altitude (easily avoidable or stompable!)
+    if (heightM > 70 && Math.random() < cfg.droneRate + prog * 0.03) {
+      drones.push({
+        x: 36 + Math.random() * (WORLD_W - 72),
+        y: highestPlatY - 38,
+        vx: (Math.random() < 0.5 ? 1 : -1) * (55 + prog * 45) * cfg.speedScale,
+        r: 15
+      });
+    }
+  }
+
+  function startGame() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    state = 'playing';
+    maxHeightPx = 0; bonusPts = 0; stomps = 0; shake = 0;
+    plats.length = drones.length = sparks.length = pops.length = trail.length = 0;
+    lastWasGlass = false;
+
+    // Guaranteed wide starter deck at y = 0
+    plats.push({ x: WORLD_W * 0.5 - 70, y: 0, w: 140, type: 'solid', vx: 0, broken: false, spring: false, jet: false });
+    highestPlatY = 0;
+    for (let i = 0; i < 24; i++) spawnNextPlatform();
+
+    player.x = WORLD_W * 0.5; player.y = -24;
+    player.vx = 0; player.vy = JUMP_V;
+    player.jetT = 0; player.stretch = 1;
+    camY = -VIEW_H * 0.65;
+
+    menuOverlay.classList.add('hidden');
+    goOverlay.classList.add('hidden');
+    touchCues.classList.add('active');
+    sfx.hop();
+  }
+
+  function currentScore() {
+    return Math.round((Math.floor(maxHeightPx / 10) * 10 + bonusPts) * cfg.scoreMult);
+  }
+
+  function endGame() {
+    state = 'over';
+    touchCues.classList.remove('active');
+    sfx.fall();
+    const finalScore = currentScore();
+    const hm = Math.floor(maxHeightPx / 25);
+    let isNew = false;
+    if (finalScore > bests[currentDiff]) { bests[currentDiff] = finalScore; saveBests(); isNew = true; }
+    refreshBests();
+    document.getElementById('go-sub').textContent = `SKYHOP · ${cfg.label}`;
+    document.getElementById('go-score').textContent = finalScore.toLocaleString();
+    document.getElementById('go-meta').textContent = `${isNew ? '★ NEW RECORD! ★ · ' : ''}HEIGHT ${hm}m · ${stomps} STOMPS`;
+    if (window.SparkadeScores) {
+      window.SparkadeScores.show({ game: 'skyhop', score: finalScore, mode: currentDiff, overlay: goOverlay });
+    }
+    goOverlay.classList.remove('hidden');
+  }
+
+  function update(dt) {
+    globalT += dt;
+    if (shake > 0) shake = Math.max(0, shake - dt * 2.5);
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i]; s.life -= dt; if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt;
+    }
+    for (let i = pops.length - 1; i >= 0; i--) {
+      pops[i].life -= dt; pops[i].y -= 38 * dt;
+      if (pops[i].life <= 0) pops.splice(i, 1);
+    }
+
+    if (state !== 'playing') return;
+
+    // 1. Horizontal Steering (crisp acceleration + seamless screen wrap!)
+    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (dir !== 0) {
+      player.vx += dir * 2400 * dt;
+      player.vx = Math.max(-440, Math.min(440, player.vx));
+      player.facing = dir;
+    } else {
+      player.vx *= Math.pow(0.0012, dt);
+    }
+    cueL.classList.toggle('lit', input.left);
+    cueR.classList.toggle('lit', input.right);
+
+    const prevY = player.y;
+    const dtPhys = dt * cfg.speedScale;
+
+    // 2. Jetpack Boost vs Normal Gravity
+    if (player.jetT > 0) {
+      player.jetT -= dt;
+      player.vy = -1240;
+      if (Math.random() < 0.85) {
+        sparks.push({ x: player.x + (Math.random() - 0.5) * 10, y: player.y + 18, vx: (Math.random() - 0.5) * 60, vy: 220, life: 0.25, maxLife: 0.25, col: Math.random() < 0.5 ? '#ffe14d' : cfg.bright });
+      }
+    } else {
+      player.vy += GRAV * dtPhys;
+    }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dtPhys;
+    player.stretch += (1 - player.stretch) * Math.min(1, dt * 12);
+
+    // Seamless Left <-> Right Screen Wrap-Around!
+    if (player.x < -14) player.x = WORLD_W + 14;
+    else if (player.x > WORLD_W + 14) player.x = -14;
+
+    // 3. Move Platforms & Check Downward Landing
+    for (const p of plats) {
+      if (p.vx !== 0) {
+        p.x += p.vx * dt;
+        if (p.x < 8) { p.x = 8; p.vx = Math.abs(p.vx); }
+        else if (p.x + p.w > WORLD_W - 8) { p.x = WORLD_W - 8 - p.w; p.vx = -Math.abs(p.vx); }
+      }
+      if (p.broken) continue;
+
+      // Jetpack pickup while touching platform area!
+      if (p.jet && Math.hypot(player.x - (p.x + p.w * 0.5), player.y - (p.y - 16)) < 26) {
+        p.jet = false;
+        player.jetT = 1.65;
+        bonusPts += 250;
+        sfx.jet();
+        pops.push({ x: player.x, y: player.y - 18, text: 'JETPACK BOOST! +250', col: '#ffe14d', life: 1.0 });
+      }
+
+      // Bounce only when falling downward onto top edge of platform!
+      if (player.vy > 0 && player.jetT <= 0) {
+        const footPrev = prevY + player.r;
+        const footNow = player.y + player.r;
+        if (footPrev <= p.y + 12 && footNow >= p.y && player.x + 12 >= p.x && player.x - 12 <= p.x + p.w) {
+          player.y = p.y - player.r;
+          player.stretch = 1.35;
+          if (p.spring) {
+            player.vy = SPRING_V;
+            bonusPts += 100;
+            sfx.spring();
+            emitSparks(player.x, p.y, '#39ff14', 16, 220);
+            pops.push({ x: player.x, y: p.y - 16, text: 'SUPER BOOST!', col: '#39ff14', life: 0.75 });
+          } else if (p.type === 'glass') {
+            player.vy = JUMP_V;
+            p.broken = true;
+            sfx.glass();
+            emitSparks(p.x + p.w * 0.5, p.y, '#ffffff', 14, 180);
+          } else {
+            player.vy = JUMP_V;
+            sfx.hop();
+            emitSparks(player.x, p.y, p.type === 'move' ? '#ff44f5' : cfg.bright, 6, 120);
+          }
+        }
+      }
+    }
+
+    // 4. Hovering Spike Drones (Stomp from above = +300 & bounce, hit from below = crash!)
+    for (let i = drones.length - 1; i >= 0; i--) {
+      const d = drones[i];
+      d.x += d.vx * dt;
+      if (d.x < 24) { d.x = 24; d.vx = Math.abs(d.vx); }
+      else if (d.x > WORLD_W - 24) { d.x = WORLD_W - 24; d.vx = -Math.abs(d.vx); }
+
+      if (Math.hypot(player.x - d.x, player.y - d.y) < player.r + d.r - 2) {
+        if (player.jetT > 0 || (player.vy > 0 && prevY < d.y - 4)) {
+          // Stomped or smashed by Jetpack!
+          drones.splice(i, 1);
+          if (player.jetT <= 0) player.vy = JUMP_V * 1.18;
+          bonusPts += 300; stomps++; shake = 0.25;
+          sfx.stomp();
+          emitSparks(d.x, d.y, '#ff2a46', 18, 220);
+          pops.push({ x: d.x, y: d.y - 12, text: 'STOMP +300!', col: '#ffe14d', life: 0.9 });
+        } else {
+          shake = 0.5;
+          emitSparks(player.x, player.y, '#ff2a46', 22, 240);
+          endGame();
+          return;
+        }
+      }
+    }
+
+    // 5. Camera follows upward progress & spawns infinite platforms ahead!
+    if (-player.y > maxHeightPx) maxHeightPx = -player.y;
+    const targetCam = player.y - VIEW_H * 0.44;
+    if (targetCam < camY) camY += (targetCam - camY) * Math.min(1, dt * 10);
+
+    while (highestPlatY > camY - 260) spawnNextPlatform();
+
+    // Cull platforms & drones far below viewport
+    const cullY = camY + VIEW_H + 80;
+    while (plats.length > 0 && plats[0].y > cullY) plats.shift();
+    for (let i = drones.length - 1; i >= 0; i--) { if (drones[i].y > cullY) drones.splice(i, 1); }
+
+    trail.push({ x: player.x, y: player.y });
+    if (trail.length > 14) trail.shift();
+
+    // 6. Fell below screen -> Game Over!
+    if (player.y - player.r > camY + VIEW_H + 18) {
+      endGame();
+      return;
+    }
+
+    hudScore.textContent = currentScore().toLocaleString();
+    hudHeight.textContent = Math.floor(maxHeightPx / 25) + 'm';
+  }
+
+  // SPARKADE High-Voltage Electric Line Jitter Helper!
+  function hashNoise(n) {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return (x - Math.floor(x)) * 2 - 1;
+  }
+  function strokeBolt(x1, y1, x2, y2, jag, steps, seed, glowCol, coreCol, lw = 1.6, alpha = 0.95) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const amp = (i === 0 || i === steps) ? 0 : jag * hashNoise(seed + i * 19.37);
+      pts.push([x1 + dx * t + nx * amp, y1 + dy * t + ny * amp]);
+    }
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = glowCol; ctx.globalAlpha = alpha * 0.42; ctx.lineWidth = lw * 3.1;
+    ctx.beginPath(); pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])); ctx.stroke();
+    ctx.strokeStyle = coreCol; ctx.globalAlpha = alpha; ctx.lineWidth = lw;
+    ctx.beginPath(); pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])); ctx.stroke();
+    ctx.restore();
+  }
+
+  function render() {
+    const tick = Math.floor(globalT * cfg.boltRate);
+    const jag = cfg.jagged;
+    const bg = ctx.createRadialGradient(W * 0.5, H * 0.4, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    bg.addColorStop(0, cfg.bgIn); bg.addColorStop(1, cfg.bgOut);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 12, (Math.random() - 0.5) * shake * 12);
+
+    // Map world coords [0..WORLD_W, camY..camY+VIEW_H] cleanly onto centered column
+    ctx.translate(PLAY_X, 0);
+    ctx.scale(SCALE, SCALE);
+
+    // 1. Electric Side Rails (crackling strongly on FAST & EXTREME!) & Parallax Grid
+    ctx.fillStyle = 'rgba(4, 10, 22, 0.55)';
+    ctx.fillRect(0, 0, WORLD_W, VIEW_H);
+    if (jag > 1.0) {
+      strokeBolt(1, 0, 1, VIEW_H, jag * 1.15, 18, tick * 7 + 11, cfg.accent, cfg.bright, 1.5, 0.82);
+      strokeBolt(WORLD_W - 1, 0, WORLD_W - 1, VIEW_H, jag * 1.15, 18, tick * 7 + 53, cfg.accent, cfg.bright, 1.5, 0.82);
+    } else {
+      ctx.strokeStyle = cfg.accent; ctx.globalAlpha = 0.35; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, VIEW_H); ctx.moveTo(WORLD_W, 0); ctx.lineTo(WORLD_W, VIEW_H); ctx.stroke();
+    }
+
+    // Parallax horizontal altitude grid lines (subtle electric jitter on EXTREME!)
+    ctx.strokeStyle = cfg.accent;
+    ctx.globalAlpha = jag > 3.5 ? 0.13 : 0.09; ctx.lineWidth = 1;
+    const gridStep = 70;
+    const firstG = Math.floor(camY / gridStep) * gridStep;
+    ctx.beginPath();
+    for (let gy = firstG; gy < camY + VIEW_H + gridStep; gy += gridStep) {
+      const sy = gy - camY;
+      if (jag > 2.0) {
+        const segs = 6;
+        for (let s = 0; s <= segs; s++) {
+          const gx = (s / segs) * WORLD_W;
+          const jy = (s === 0 || s === segs) ? 0 : hashNoise(tick * 5 + gy * 0.13 + s * 13) * jag * 0.45;
+          if (s === 0) ctx.moveTo(gx, sy + jy); else ctx.lineTo(gx, sy + jy);
+        }
+      } else {
+        ctx.moveTo(0, sy); ctx.lineTo(WORLD_W, sy);
+      }
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // 2. Platforms, Springs & Jetpack Capsules (with High-Voltage Electric Edges on FAST & EXTREME!)
+    for (let pi = 0; pi < plats.length; pi++) {
+      const p = plats[pi];
+      if (p.broken) continue;
+      const sy = p.y - camY;
+      if (sy < -40 || sy > VIEW_H + 40) continue;
+
+      if (p.type === 'glass') {
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(p.x, sy, p.w, 10);
+        if (jag > 1.0) {
+          strokeBolt(p.x, sy, p.x + p.w, sy, jag * 0.7, 5, tick * 11 + pi * 17, '#a6ecff', '#ffffff', 1.4, 0.85);
+          strokeBolt(p.x, sy + 10, p.x + p.w, sy + 10, jag * 0.5, 4, tick * 11 + pi * 23, '#a6ecff', '#ffffff', 1.0, 0.55);
+        } else {
+          ctx.strokeStyle = '#ffffff'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2.0;
+          ctx.strokeRect(p.x, sy, p.w, 10);
+          ctx.setLineDash([]);
+        }
+      } else {
+        const col = p.type === 'move' ? '#ff44f5' : cfg.accent;
+        const brt = p.type === 'move' ? '#ffc2fb' : cfg.bright;
+        ctx.fillStyle = p.type === 'move' ? 'rgba(255,68,245,0.22)' : 'rgba(6, 18, 38, 0.92)';
+        ctx.fillRect(p.x, sy, p.w, 11);
+        if (jag > 1.0) {
+          // Live electric high-voltage jitter along platform rim!
+          const seed = tick * 9 + pi * 31;
+          strokeBolt(p.x, sy, p.x + p.w, sy, jag * 0.85, 6, seed + 1, col, '#ffffff', 1.7, 0.96);
+          strokeBolt(p.x, sy + 11, p.x + p.w, sy + 11, jag * 0.65, 5, seed + 2, col, brt, 1.2, 0.78);
+          strokeBolt(p.x, sy, p.x, sy + 11, jag * 0.4, 2, seed + 3, col, brt, 1.2, 0.75);
+          strokeBolt(p.x + p.w, sy, p.x + p.w, sy + 11, jag * 0.4, 2, seed + 4, col, brt, 1.2, 0.75);
+        } else {
+          ctx.strokeStyle = col; ctx.lineWidth = 2.4;
+          ctx.strokeRect(p.x, sy, p.w, 11);
+          ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.65; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(p.x + 4, sy + 2); ctx.lineTo(p.x + p.w - 4, sy + 2); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      if (p.spring) {
+        const sx = p.x + p.w * 0.5;
+        ctx.fillStyle = 'rgba(57,255,20,0.35)';
+        ctx.fillRect(sx - 12, sy - 7, 24, 7);
+        if (jag > 1.0) {
+          strokeBolt(sx - 13, sy - 7, sx + 13, sy - 7, jag * 0.6, 4, tick * 13 + pi, '#39ff14', '#ffffff', 1.5, 0.95);
+        } else {
+          ctx.strokeStyle = '#39ff14'; ctx.lineWidth = 1.8;
+          ctx.strokeRect(sx - 12, sy - 7, 24, 7);
+        }
+      }
+      if (p.jet) {
+        const jx = p.x + p.w * 0.5, jy = sy - 16 + Math.sin(globalT * 6) * 3;
+        ctx.strokeStyle = '#ffe14d'; ctx.fillStyle = 'rgba(255,225,77,0.25)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(jx, jy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = '900 11px ui-monospace, monospace'; ctx.textAlign = 'center';
+        ctx.fillText('⚡', jx, jy + 4);
+      }
+    }
+
+    // 3. Hovering Spike Drones (crackling edges on FAST/EXTREME!)
+    for (let di = 0; di < drones.length; di++) {
+      const d = drones[di];
+      const sy = d.y - camY;
+      ctx.save(); ctx.translate(d.x, sy); ctx.rotate(Math.sin(globalT * 5) * 0.12);
+      const pts = [[0, -d.r], [d.r * 1.2, 0], [0, d.r], [-d.r * 1.2, 0]];
+      ctx.fillStyle = 'rgba(255,42,70,0.24)';
+      ctx.beginPath(); pts.forEach((pt, k) => k === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])); ctx.closePath(); ctx.fill();
+      if (jag > 1.0) {
+        for (let k = 0; k < 4; k++) {
+          const a = pts[k], b = pts[(k + 1) % 4];
+          strokeBolt(a[0], a[1], b[0], b[1], jag * 0.55, 3, tick * 13 + di * 19 + k, '#ff2a46', '#ffffff', 1.4, 0.92);
+        }
+      } else {
+        ctx.strokeStyle = '#ff2a46'; ctx.lineWidth = 2.2; ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // 4. Player Ribbon Trail & Neon Hopper Character!
+    if (state === 'playing') {
+      for (let i = 1; i < trail.length; i++) {
+        ctx.strokeStyle = player.jetT > 0 ? '#ffe14d' : cfg.accent;
+        ctx.globalAlpha = (i / trail.length) * 0.45;
+        ctx.lineWidth = (i / trail.length) * 14;
+        ctx.beginPath();
+        ctx.moveTo(trail[i - 1].x, trail[i - 1].y - camY);
+        ctx.lineTo(trail[i].x, trail[i].y - camY);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      const py = player.y - camY;
+      ctx.save();
+      ctx.translate(player.x, py);
+      ctx.scale(1 / Math.sqrt(player.stretch), player.stretch);
+
+      // Jetpack flames when active!
+      if (player.jetT > 0) {
+        const fl = 20 + Math.random() * 14;
+        ctx.fillStyle = '#ffe14d';
+        ctx.beginPath(); ctx.moveTo(-10, 12); ctx.lineTo(0, 12 + fl); ctx.lineTo(10, 12); ctx.closePath(); ctx.fill();
+      }
+
+      // Sleek Wireframe Neon Hopper Pod
+      ctx.fillStyle = 'rgba(4, 12, 26, 0.96)';
+      ctx.strokeStyle = player.jetT > 0 ? '#ffe14d' : '#ffffff';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -18); ctx.lineTo(14, -2); ctx.lineTo(11, 14); ctx.lineTo(-11, 14); ctx.lineTo(-14, -2);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Glowing directional visor eyes
+      ctx.fillStyle = cfg.bright;
+      const ex = player.facing * 4;
+      ctx.fillRect(ex - 5, -6, 4, 5);
+      ctx.fillRect(ex + 2, -6, 4, 5);
+      // Thruster foot skis
+      ctx.strokeStyle = cfg.accent; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-13, 16); ctx.lineTo(-4, 16); ctx.moveTo(4, 16); ctx.lineTo(13, 16); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. Sparks & Floating Score Pops
+    for (const s of sparks) {
+      ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+      ctx.fillStyle = s.col;
+      ctx.fillRect(s.x - 2.5, s.y - camY - 2.5, 5, 5);
+    }
+    ctx.globalAlpha = 1; ctx.font = '900 13px ui-monospace, monospace'; ctx.textAlign = 'center';
+    for (const p of pops) {
+      ctx.globalAlpha = Math.min(1, p.life * 1.4); ctx.fillStyle = p.col; ctx.fillText(p.text, p.x, p.y - camY);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // Input Handlers (Keyboard + Full Left/Right Screen Half Touch!)
+  function syncTouchDirs() {
+    let l = false, r = false;
+    for (const side of activeTouches.values()) {
+      if (side === 'left') l = true;
+      else r = true;
+    }
+    input.left = l;
+    input.right = r;
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state !== 'playing') return;
+    e.preventDefault();
+    activeTouches.set(e.pointerId, e.clientX < W * 0.5 ? 'left' : 'right');
+    syncTouchDirs();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!activeTouches.has(e.pointerId)) return;
+    activeTouches.set(e.pointerId, e.clientX < W * 0.5 ? 'left' : 'right');
+    syncTouchDirs();
+  });
+  const endTouch = (e) => {
+    if (activeTouches.delete(e.pointerId)) syncTouchDirs();
+  };
+  window.addEventListener('pointerup', endTouch);
+  window.addEventListener('pointercancel', endTouch);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') { input.left = true; e.preventDefault(); }
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') { input.right = true; e.preventDefault(); }
+    else if (e.code === 'Space' && (state === 'menu' || state === 'over')) { e.preventDefault(); startGame(); }
+    else if (e.code === 'KeyR' && state !== 'menu') { e.preventDefault(); startGame(); }
+    else if (e.code === 'Escape' && state !== 'menu') {
+      state = 'menu'; touchCues.classList.remove('active');
+      goOverlay.classList.add('hidden'); menuOverlay.classList.remove('hidden');
+    } else if (e.code === 'KeyM') {
+      btnMute.querySelector('span').textContent = sfx.toggle() ? 'SFX OFF' : 'SFX ON';
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+  });
+  window.addEventListener('blur', () => { activeTouches.clear(); input.left = input.right = false; });
+
+  document.querySelectorAll('.diff-btn').forEach((b) => b.addEventListener('click', () => applyTheme(b.dataset.diff)));
+  document.getElementById('btn-start').addEventListener('click', startGame);
+  document.getElementById('btn-retry').addEventListener('click', startGame);
+  document.getElementById('btn-menu').addEventListener('click', () => {
+    state = 'menu'; touchCues.classList.remove('active');
+    goOverlay.classList.add('hidden'); menuOverlay.classList.remove('hidden');
+  });
+  btnRestart.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); btnRestart.blur(); if (state !== 'menu') startGame(); });
+  btnMute.addEventListener('click', () => { btnMute.blur(); btnMute.querySelector('span').textContent = sfx.toggle() ? 'SFX OFF' : 'SFX ON'; });
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight; DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    SCALE = Math.min(W / WORLD_W, H / 640);
+    PLAY_X = (W - WORLD_W * SCALE) * 0.5;
+    VIEW_H = H / SCALE;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  applyTheme('normal');
+  // Pre-seed background platforms so electric line jitter is visible right on the menu!
+  plats.push({ x: WORLD_W * 0.5 - 70, y: 0, w: 140, type: 'solid', vx: 0, broken: false, spring: false, jet: false });
+  highestPlatY = 0;
+  for (let i = 0; i < 18; i++) spawnNextPlatform();
+  camY = -VIEW_H * 0.72;
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.035, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+<script src="../sparkade-scores.js"></script>
+</body>
+</html>

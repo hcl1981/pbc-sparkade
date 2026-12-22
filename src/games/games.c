@@ -17,6 +17,9 @@ extern const sp_game_t game_neondrift;
 extern const sp_game_t game_vectorjet;
 extern const sp_game_t game_drainline;
 extern const sp_game_t game_conquerx;
+extern const sp_game_t game_apexwire;
+extern const sp_game_t game_cavex;
+extern const sp_game_t game_skyhop;
 
 const sp_game_t *const sp_games[] = {
     &game_zyklo,
@@ -35,5 +38,8 @@ const sp_game_t *const sp_games[] = {
     &game_vectorjet,
     &game_drainline,
     &game_conquerx,
+    &game_apexwire,
+    &game_cavex,
+    &game_skyhop,
 };
 const int sp_game_count = (int)(sizeof sp_games / sizeof sp_games[0]);
