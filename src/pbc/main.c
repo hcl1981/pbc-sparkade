@@ -135,7 +135,9 @@ int main(void)
     pbc_display_frame(fb[back]);
     pbc_display_wait();
     for (int i = 1; i <= 16; i++) {
-        pbc_display_backlight((uint8_t)(i * 13));
+        /* up to the full 255: the light's PWM runs at 2.3 kHz, and anything less
+         * than fully on is heard as a whine in the speaker */
+        pbc_display_backlight((uint8_t)(i * 16 - 1));
         sleep_ms(12);
     }
     pbc_audio_init();
